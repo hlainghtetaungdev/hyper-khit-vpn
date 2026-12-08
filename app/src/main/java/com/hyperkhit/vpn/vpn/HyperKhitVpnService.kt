@@ -217,7 +217,7 @@ class HyperKhitVpnService : VpnService() {
           activeDnsServers = dnsServers
           VpnStateHolder.setConnecting(profile, dnsServers)
 
-          val tunPfd = establishTunInterface(profile, dnsServers)
+          val tunPfd = establishTunInterface(profile, dnsServers, settings)
           vpnInterface = tunPfd
           val tunFd = tunPfd.fd
 
@@ -269,7 +269,7 @@ class HyperKhitVpnService : VpnService() {
           stopCoreAndCloseTun()
           val settings = runCatching { storage.getAppSettingsSnapshot() }.getOrNull()
           val canAttemptAutoReconnect =
-            settings?.autoReconnect == true &&
+            (settings?.autoReconnect == true || settings?.killSwitchEnabled == true) &&
               !VpnStateHolder.lastDisconnectWasUserRequested &&
               autoReconnectAttempts < 2
 
@@ -408,6 +408,7 @@ class HyperKhitVpnService : VpnService() {
   private fun establishTunInterface(
     profile: VpnProfile,
     dnsServers: List<String>,
+    settings: com.hyperkhit.vpn.model.AppSettings,
   ): ParcelFileDescriptor {
     val builder =
       Builder()
@@ -424,6 +425,14 @@ class HyperKhitVpnService : VpnService() {
       builder.addDisallowedApplication(packageName)
     } catch (e: Exception) {
       Log.w(TAG, "Could not disallow own package from VPN")
+    }
+
+    if (settings.splitTunnelingEnabled && settings.bypassedPackages.isNotEmpty()) {
+      for (bypassPkg in settings.bypassedPackages) {
+        if (bypassPkg != packageName) {
+          runCatching { builder.addDisallowedApplication(bypassPkg) }
+        }
+      }
     }
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

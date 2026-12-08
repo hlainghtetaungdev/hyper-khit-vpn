@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
       val viewModel: MainViewModel = viewModel()
       val uiState by viewModel.uiState.collectAsStateWithLifecycle()
       val diagnosticReport by viewModel.diagnosticReport.collectAsStateWithLifecycle()
+      val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
       val showPromoDialog by viewModel.showPromoDialog.collectAsStateWithLifecycle()
       val snackbarHostState = remember { SnackbarHostState() }
 
@@ -40,7 +41,7 @@ class MainActivity : ComponentActivity() {
             contract = ActivityResultContracts.StartActivityForResult()
           ) { result ->
             if (result.resultCode == Activity.RESULT_OK) {
-              viewModel.connectWithAutoFastest()
+              viewModel.connectSmart()
             } else {
               viewModel.showError(getString(R.string.error_vpn_permission_denied))
             }
@@ -51,7 +52,7 @@ class MainActivity : ComponentActivity() {
           if (prepareIntent != null) {
             vpnPermissionLauncher.launch(prepareIntent)
           } else {
-            viewModel.connectWithAutoFastest()
+            viewModel.connectSmart()
           }
         }
 
@@ -60,6 +61,16 @@ class MainActivity : ComponentActivity() {
             contract = ActivityResultContracts.RequestPermission()
           ) {
             launchVpnWithPermissionCheck()
+          }
+
+        val settingsNotificationLauncher =
+          rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+          ) { granted ->
+            viewModel.setNotificationsEnabled(granted)
+            if (!granted) {
+              viewModel.showError("Notification permission denied.")
+            }
           }
 
         LaunchedEffect(Unit) {
@@ -74,6 +85,7 @@ class MainActivity : ComponentActivity() {
           trafficStatsFlow = viewModel.trafficStatsFlow,
           trafficHistoryFlow = viewModel.trafficHistoryFlow,
           diagnosticReport = diagnosticReport,
+          installedApps = installedApps,
           showPromoDialog = showPromoDialog,
           snackbarHostState = snackbarHostState,
           onOpenPromoDialog = { viewModel.openPromoDialog() },
@@ -92,7 +104,8 @@ class MainActivity : ComponentActivity() {
               viewModel.disconnectVpn()
             } else {
               if (
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                uiState.appSettings.notificationsEnabled &&
+                  Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                   ContextCompat.checkSelfPermission(
                     this@MainActivity,
                     Manifest.permission.POST_NOTIFICATIONS,
@@ -104,23 +117,42 @@ class MainActivity : ComponentActivity() {
               }
             }
           },
-          onRetrySync = { viewModel.autoUpdateSubscription(showFeedback = true) },
+          onSyncAndPingAll = { viewModel.autoUpdateSubscription(showFeedback = true) },
           onAutoSelectFastest = { viewModel.autoSelectFastestServer() },
-          onPingAll = { viewModel.pingAllServers() },
           onRefreshIpCheck = { viewModel.refreshIpCheck() },
           onSelectServer = { profile -> viewModel.selectProfile(profile) },
           onPingSingleServer = { profile -> viewModel.pingSingleServer(profile) },
           onToggleFavorite = { profileId -> viewModel.toggleFavorite(profileId) },
-          onToggleFavoritesOnly = { viewModel.onToggleFavoritesOnly() },
+          onSetFavoritesOnly = { enabled -> viewModel.setFavoritesOnly(enabled) },
           onSearchQueryChange = { query -> viewModel.onSearchQueryChange(query) },
           onSelectCountryFilter = { country -> viewModel.onSelectCountryFilter(country) },
           onToggleSortByPing = { viewModel.onToggleSortByPing() },
-          onCycleThemeMode = { viewModel.cycleThemeMode() },
+          onToggleSmartConnect = { enabled -> viewModel.setSmartConnect(enabled) },
           onSelectThemeMode = { mode -> viewModel.setThemeMode(mode) },
+          onSelectLanguage = { lang -> viewModel.setLanguage(lang) },
           onToggleAutoReconnect = { enabled -> viewModel.setAutoReconnect(enabled) },
           onSaveDnsConfig = { preset, primary, secondary ->
             viewModel.setDnsConfig(preset, primary, secondary)
           },
+          onToggleSplitTunneling = { enabled -> viewModel.setSplitTunneling(enabled) },
+          onToggleBypassedPackage = { pkg -> viewModel.toggleBypassedPackage(pkg) },
+          onLoadInstalledApps = { viewModel.loadInstalledApps() },
+          onToggleKillSwitch = { enabled -> viewModel.setKillSwitch(enabled) },
+          onToggleNotifications = { enabled ->
+            if (
+              enabled &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                  this@MainActivity,
+                  Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+              settingsNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+              viewModel.setNotificationsEnabled(enabled)
+            }
+          },
+          onCheckForUpdate = { viewModel.checkForUpdate() },
           onToggleAnimations = { enabled -> viewModel.setAnimationsEnabled(enabled) },
           onToggleHaptics = { enabled -> viewModel.setHapticsEnabled(enabled) },
           onResetDataUsage = { viewModel.resetDataUsage() },

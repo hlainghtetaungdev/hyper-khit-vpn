@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.hyperkhit.vpn.model.AppLanguage
 import com.hyperkhit.vpn.model.AppSettings
 import com.hyperkhit.vpn.model.DataUsageStats
 import com.hyperkhit.vpn.model.DnsPreset
@@ -43,9 +44,15 @@ class ProfileStorage(private val context: Context) {
   private val favoriteIdsKey = stringSetPreferencesKey("favorite_profile_ids")
   private val pingHistoryJsonKey = stringPreferencesKey("ping_history_json")
 
-  // App UI & telemetry DataStore keys
+  // App UI & feature settings DataStore keys
   private val themeModeKey = stringPreferencesKey("theme_mode")
+  private val languageKey = stringPreferencesKey("app_language")
+  private val smartConnectKey = booleanPreferencesKey("smart_connect_enabled")
   private val autoReconnectKey = booleanPreferencesKey("auto_reconnect_enabled")
+  private val splitTunnelingKey = booleanPreferencesKey("split_tunneling_enabled")
+  private val bypassedPackagesKey = stringSetPreferencesKey("split_tunnel_bypassed_packages")
+  private val killSwitchKey = booleanPreferencesKey("kill_switch_enabled")
+  private val notificationsEnabledKey = booleanPreferencesKey("notifications_enabled")
   private val dnsPresetKey = stringPreferencesKey("dns_preset")
   private val customPrimaryDnsKey = stringPreferencesKey("custom_primary_dns")
   private val customSecondaryDnsKey = stringPreferencesKey("custom_secondary_dns")
@@ -98,8 +105,16 @@ class ProfileStorage(private val context: Context) {
         AppSettings(
           themeMode =
             prefs[themeModeKey]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
-              ?: ThemeMode.SYSTEM,
+              ?: ThemeMode.LIGHT,
+          language =
+            prefs[languageKey]?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
+              ?: AppLanguage.ENGLISH,
+          smartConnectEnabled = prefs[smartConnectKey] ?: true,
           autoReconnect = prefs[autoReconnectKey] ?: false,
+          splitTunnelingEnabled = prefs[splitTunnelingKey] ?: false,
+          bypassedPackages = prefs[bypassedPackagesKey] ?: emptySet(),
+          killSwitchEnabled = prefs[killSwitchKey] ?: false,
+          notificationsEnabled = prefs[notificationsEnabledKey] ?: true,
           dnsPreset =
             prefs[dnsPresetKey]?.let { runCatching { DnsPreset.valueOf(it) }.getOrNull() }
               ?: DnsPreset.CLOUDFLARE,
@@ -210,9 +225,45 @@ class ProfileStorage(private val context: Context) {
       context.settingsDataStore.edit { prefs -> prefs[themeModeKey] = mode.name }
     }
 
+  suspend fun setLanguage(language: AppLanguage) =
+    withContext(Dispatchers.IO) {
+      context.settingsDataStore.edit { prefs -> prefs[languageKey] = language.name }
+    }
+
+  suspend fun setSmartConnect(enabled: Boolean) =
+    withContext(Dispatchers.IO) {
+      context.settingsDataStore.edit { prefs -> prefs[smartConnectKey] = enabled }
+    }
+
   suspend fun setAutoReconnect(enabled: Boolean) =
     withContext(Dispatchers.IO) {
       context.settingsDataStore.edit { prefs -> prefs[autoReconnectKey] = enabled }
+    }
+
+  suspend fun setSplitTunneling(enabled: Boolean) =
+    withContext(Dispatchers.IO) {
+      context.settingsDataStore.edit { prefs -> prefs[splitTunnelingKey] = enabled }
+    }
+
+  suspend fun toggleBypassedPackage(packageName: String) =
+    withContext(Dispatchers.IO) {
+      context.settingsDataStore.edit { prefs ->
+        val next = prefs[bypassedPackagesKey]?.toMutableSet() ?: mutableSetOf()
+        if (!next.add(packageName)) {
+          next.remove(packageName)
+        }
+        prefs[bypassedPackagesKey] = next
+      }
+    }
+
+  suspend fun setKillSwitch(enabled: Boolean) =
+    withContext(Dispatchers.IO) {
+      context.settingsDataStore.edit { prefs -> prefs[killSwitchKey] = enabled }
+    }
+
+  suspend fun setNotificationsEnabled(enabled: Boolean) =
+    withContext(Dispatchers.IO) {
+      context.settingsDataStore.edit { prefs -> prefs[notificationsEnabledKey] = enabled }
     }
 
   suspend fun setDnsConfig(preset: DnsPreset, primary: String, secondary: String) =

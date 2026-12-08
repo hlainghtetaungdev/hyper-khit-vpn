@@ -1,15 +1,22 @@
 package com.hyperkhit.vpn.ui
 
 import android.app.Application
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.hyperkhit.vpn.BuildConfig
 import com.hyperkhit.vpn.data.ProfileStorage
+import com.hyperkhit.vpn.model.AppLanguage
 import com.hyperkhit.vpn.model.AppSettings
 import com.hyperkhit.vpn.model.ConnectionState
 import com.hyperkhit.vpn.model.DataUsageStats
 import com.hyperkhit.vpn.model.DiagnosticReport
 import com.hyperkhit.vpn.model.DnsPreset
+import com.hyperkhit.vpn.model.InstalledAppInfo
 import com.hyperkhit.vpn.model.PingHistorySample
 import com.hyperkhit.vpn.model.PingStatus
 import com.hyperkhit.vpn.model.ThemeMode
@@ -125,6 +132,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
   private val _diagnosticReport = MutableStateFlow(DiagnosticReport())
   val diagnosticReport: StateFlow<DiagnosticReport> = _diagnosticReport.asStateFlow()
 
+  private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
+  val installedApps: StateFlow<List<InstalledAppInfo>> = _installedApps.asStateFlow()
+
   private val _isSyncing = MutableStateFlow(false)
   private val _isPinging = MutableStateFlow(false)
   private val _isFindingFastest = MutableStateFlow(false)
@@ -141,6 +151,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
   private var connectBestJob: Job? = null
   private var ipCheckJob: Job? = null
   private var diagnosticsJob: Job? = null
+  private var loadAppsJob: Job? = null
 
   private val syncPingStateFlow =
     combine(
@@ -373,6 +384,54 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       }
   }
 
+  fun connectSmart() {
+    val smartConnect = uiState.value.appSettings.smartConnectEnabled
+    if (smartConnect) {
+      connectWithAutoFastest()
+    } else {
+      connectSelectedServer()
+    }
+  }
+
+  fun connectSelectedServer() {
+    if (_isFindingFastest.value) return
+    connectBestJob?.cancel()
+    connectBestJob =
+      viewModelScope.launch(Dispatchers.IO) {
+        _isFindingFastest.value = true
+        VpnStateHolder.clearError()
+
+        try {
+          var profile = storage.getSelectedOrFirstProfile()
+          if (profile == null) {
+            _isSyncing.value = true
+            val url = storage.subscriptionUrlFlow.first()
+            val fetched = SubscriptionRepository.fetchProfiles(url)
+            _isSyncing.value = false
+            val saved =
+              fetched.fold(
+                onSuccess = { storage.replaceSubscriptionProfiles(it) },
+                onFailure = { err ->
+                  _snackbarMessages.tryEmit(err.message ?: "Unable to fetch VPN servers.")
+                  emptyList()
+                },
+              )
+            profile = saved.firstOrNull()
+          }
+
+          _isFindingFastest.value = false
+          if (profile == null) {
+            return@launch
+          }
+          storage.selectProfile(profile.id)
+          HyperKhitVpnService.start(getApplication(), profile)
+        } catch (t: Throwable) {
+          _isFindingFastest.value = false
+          _snackbarMessages.tryEmit(t.message ?: "Failed to connect.")
+        }
+      }
+  }
+
   fun connectWithAutoFastest() {
     if (_isFindingFastest.value) return
     connectBestJob?.cancel()
@@ -533,7 +592,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val historyBatch = LinkedHashMap<String, PingHistorySample>(profiles.size)
         val now = System.currentTimeMillis()
 
-        // Batch UI state updates every ~120ms so Compose skips per-item recomposition storms
         val collectorJob =
           launch {
             val pending = LinkedHashMap<String, PingStatus>()
@@ -589,6 +647,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       if (_selectedCountry.value == countryName) null else countryName
   }
 
+  fun setFavoritesOnly(enabled: Boolean) {
+    _favoritesOnly.value = enabled
+  }
+
   fun onToggleFavoritesOnly() {
     _favoritesOnly.update { !it }
   }
@@ -607,19 +669,89 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch(Dispatchers.IO) { storage.setThemeMode(mode) }
   }
 
-  fun cycleThemeMode() {
-    val current = uiState.value.appSettings.themeMode
-    val next =
-      when (current) {
-        ThemeMode.SYSTEM -> ThemeMode.DARK
-        ThemeMode.DARK -> ThemeMode.LIGHT
-        ThemeMode.LIGHT -> ThemeMode.SYSTEM
-      }
-    setThemeMode(next)
+  fun setLanguage(language: AppLanguage) {
+    viewModelScope.launch(Dispatchers.IO) { storage.setLanguage(language) }
+  }
+
+  fun setSmartConnect(enabled: Boolean) {
+    viewModelScope.launch(Dispatchers.IO) { storage.setSmartConnect(enabled) }
   }
 
   fun setAutoReconnect(enabled: Boolean) {
     viewModelScope.launch(Dispatchers.IO) { storage.setAutoReconnect(enabled) }
+  }
+
+  fun setSplitTunneling(enabled: Boolean) {
+    viewModelScope.launch(Dispatchers.IO) {
+      storage.setSplitTunneling(enabled)
+      if (VpnStateHolder.connectionState.value == ConnectionState.CONNECTED) {
+        _snackbarMessages.tryEmit("Reconnect VPN to apply Split Tunneling changes.")
+      }
+    }
+  }
+
+  fun toggleBypassedPackage(packageName: String) {
+    viewModelScope.launch(Dispatchers.IO) {
+      storage.toggleBypassedPackage(packageName)
+    }
+  }
+
+  fun loadInstalledApps() {
+    if (_installedApps.value.isNotEmpty()) return
+    loadAppsJob?.cancel()
+    loadAppsJob =
+      viewModelScope.launch(Dispatchers.IO) {
+        val ctx = getApplication<Application>()
+        val pm = ctx.packageManager
+        val selfPkg = ctx.packageName
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val resolveInfos =
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(
+              launcherIntent,
+              PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
+            )
+          } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(launcherIntent, 0)
+          }
+
+        val apps =
+          resolveInfos
+            .mapNotNull { info ->
+              val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+              if (pkg == selfPkg) return@mapNotNull null
+              val label = info.loadLabel(pm)?.toString()?.trim()?.ifEmpty { pkg } ?: pkg
+              val appFlags = info.activityInfo?.applicationInfo?.flags ?: 0
+              val isSys = (appFlags and ApplicationInfo.FLAG_SYSTEM) != 0
+              InstalledAppInfo(
+                packageName = pkg,
+                appName = label,
+                isSystemApp = isSys,
+              )
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.appName.lowercase(Locale.ROOT) }
+
+        _installedApps.value = apps
+      }
+  }
+
+  fun setKillSwitch(enabled: Boolean) {
+    viewModelScope.launch(Dispatchers.IO) {
+      storage.setKillSwitch(enabled)
+      val msg =
+        if (enabled) {
+          "Kill Switch enabled. Also enable Android System 'Block connections without VPN' for OS-level lockdown."
+        } else {
+          "Kill Switch disabled."
+        }
+      _snackbarMessages.tryEmit(msg)
+    }
+  }
+
+  fun setNotificationsEnabled(enabled: Boolean) {
+    viewModelScope.launch(Dispatchers.IO) { storage.setNotificationsEnabled(enabled) }
   }
 
   fun setDnsConfig(preset: DnsPreset, primary: String, secondary: String): Boolean {
@@ -659,6 +791,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch(Dispatchers.IO) {
       storage.resetDataUsage()
       _snackbarMessages.tryEmit("Data usage statistics cleared.")
+    }
+  }
+
+  fun checkForUpdate() {
+    viewModelScope.launch(Dispatchers.IO) {
+      val url = storage.subscriptionUrlFlow.first()
+      _isSyncing.value = true
+      val result = SubscriptionRepository.fetchProfiles(url)
+      _isSyncing.value = false
+      result.fold(
+        onSuccess = { fetched ->
+          val merged = storage.replaceSubscriptionProfiles(fetched)
+          _snackbarMessages.tryEmit(
+            "App v${BuildConfig.VERSION_NAME} up to date • Synced ${fetched.size} servers"
+          )
+          pingProfilesTcp(merged)
+        },
+        onFailure = { err ->
+          _snackbarMessages.tryEmit(
+            "App v${BuildConfig.VERSION_NAME} • Sync failed: ${err.message ?: "Offline"}"
+          )
+        },
+      )
     }
   }
 
@@ -711,6 +866,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     connectBestJob?.cancel()
     ipCheckJob?.cancel()
     diagnosticsJob?.cancel()
+    loadAppsJob?.cancel()
     super.onCleared()
   }
 

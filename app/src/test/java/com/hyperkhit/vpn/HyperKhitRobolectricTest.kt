@@ -2,15 +2,24 @@ package com.hyperkhit.vpn
 
 import android.content.Context
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.hyperkhit.vpn.model.AppSettings
 import com.hyperkhit.vpn.model.ConnectionState
 import com.hyperkhit.vpn.model.DiagnosticReport
+import com.hyperkhit.vpn.model.InstalledAppInfo
 import com.hyperkhit.vpn.model.ThemeMode
+import com.hyperkhit.vpn.model.VpnProfile
+import com.hyperkhit.vpn.model.VpnProtocol
+import com.hyperkhit.vpn.ui.CountryFilterOption
 import com.hyperkhit.vpn.ui.HyperKhitScreen
 import com.hyperkhit.vpn.ui.MainUiState
 import com.hyperkhit.vpn.ui.theme.HyperKhitVpnTheme
@@ -38,42 +47,64 @@ class HyperKhitRobolectricTest {
   }
 
   @Test
-  fun `home screen renders connect button and opens settings sheet in dark mode`() {
+  fun `three tab navigation works without premium features and settings dialogs open`() {
     val trafficStats = MutableStateFlow(TrafficStats())
     val trafficHistory = MutableStateFlow(emptyList<com.hyperkhit.vpn.model.TrafficSample>())
+    val sampleProfile =
+      VpnProfile(
+        id = "sg1",
+        name = "Singapore 01",
+        protocol = VpnProtocol.VLESS,
+        address = "1.2.3.4",
+        port = 443,
+        rawLink = "vless://uuid@1.2.3.4:443#Singapore%2001",
+      )
     var connectClicked = false
+    var smartToggled = false
 
     composeTestRule.setContent {
-      HyperKhitVpnTheme(themeMode = ThemeMode.DARK) {
+      HyperKhitVpnTheme(themeMode = ThemeMode.LIGHT) {
         HyperKhitScreen(
           uiState =
             MainUiState(
+              profiles = listOf(sampleProfile),
+              visibleProfiles = listOf(sampleProfile),
+              countryFilters = listOf(CountryFilterOption("Singapore", "🇸🇬", 1)),
+              selectedProfile = sampleProfile,
               connectionState = ConnectionState.DISCONNECTED,
-              appSettings = AppSettings(themeMode = ThemeMode.DARK, animationsEnabled = false),
+              appSettings = AppSettings(themeMode = ThemeMode.LIGHT, animationsEnabled = false),
             ),
           trafficStatsFlow = trafficStats,
           trafficHistoryFlow = trafficHistory,
           diagnosticReport = DiagnosticReport(),
+          installedApps =
+            listOf(InstalledAppInfo("com.example.browser", "Example Browser", isSystemApp = false)),
           showPromoDialog = false,
           snackbarHostState = SnackbarHostState(),
           onOpenPromoDialog = {},
           onDismissPromoDialog = {},
           onToggleConnection = { connectClicked = true },
-          onRetrySync = {},
+          onSyncAndPingAll = {},
           onAutoSelectFastest = {},
-          onPingAll = {},
           onRefreshIpCheck = {},
           onSelectServer = {},
           onPingSingleServer = {},
           onToggleFavorite = {},
-          onToggleFavoritesOnly = {},
+          onSetFavoritesOnly = {},
           onSearchQueryChange = {},
           onSelectCountryFilter = {},
           onToggleSortByPing = {},
-          onCycleThemeMode = {},
+          onToggleSmartConnect = { smartToggled = true },
           onSelectThemeMode = {},
+          onSelectLanguage = {},
           onToggleAutoReconnect = {},
           onSaveDnsConfig = { _, _, _ -> true },
+          onToggleSplitTunneling = {},
+          onToggleBypassedPackage = {},
+          onLoadInstalledApps = {},
+          onToggleKillSwitch = {},
+          onToggleNotifications = {},
+          onCheckForUpdate = {},
           onToggleAnimations = {},
           onToggleHaptics = {},
           onResetDataUsage = {},
@@ -89,7 +120,30 @@ class HyperKhitRobolectricTest {
     composeTestRule.waitForIdle()
     assertTrue(connectClicked)
 
-    composeTestRule.onNodeWithTag("top_settings_button").assertIsDisplayed().performClick()
+    composeTestRule.onNodeWithTag("smart_connect_switch").performScrollTo().assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+    assertTrue(smartToggled)
+
+    // Switch to Servers tab and verify NO Premium chip/feature exists
+    composeTestRule.onNodeWithTag("nav_tab_servers").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("country_filter_all").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("country_filter_favorites").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("auto_select_fastest_button").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("servers_lazy_column")
+      .performScrollToNode(hasTestTag("server_card_sg1"))
+    composeTestRule.onNodeWithTag("server_card_sg1").assertIsDisplayed()
+    composeTestRule.onAllNodesWithText("Premium", substring = true, ignoreCase = true)
+      .assertCountEquals(0)
+
+    // Switch to Settings tab and verify new settings items + Connection Settings modal
+    composeTestRule.onNodeWithTag("nav_tab_settings").assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("settings_dns_item").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_split_tunneling_item").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("switch_kill_switch").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_language_item").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_connection_item").performScrollTo().assertIsDisplayed().performClick()
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("switch_auto_reconnect").assertIsDisplayed()
   }

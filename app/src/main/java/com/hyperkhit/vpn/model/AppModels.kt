@@ -2,10 +2,21 @@ package com.hyperkhit.vpn.model
 
 import androidx.compose.runtime.Immutable
 
+enum class MainTab {
+  HOME,
+  SERVERS,
+  SETTINGS,
+}
+
 enum class ThemeMode(val label: String) {
   SYSTEM("System"),
   LIGHT("Light"),
   DARK("Dark"),
+}
+
+enum class AppLanguage(val label: String, val code: String) {
+  ENGLISH("English", "en"),
+  MYANMAR("မြန်မာ", "my"),
 }
 
 enum class DnsPreset(
@@ -21,9 +32,22 @@ enum class DnsPreset(
 }
 
 @Immutable
+data class InstalledAppInfo(
+  val packageName: String,
+  val appName: String,
+  val isSystemApp: Boolean = false,
+)
+
+@Immutable
 data class AppSettings(
-  val themeMode: ThemeMode = ThemeMode.SYSTEM,
+  val themeMode: ThemeMode = ThemeMode.LIGHT,
+  val language: AppLanguage = AppLanguage.ENGLISH,
+  val smartConnectEnabled: Boolean = true,
   val autoReconnect: Boolean = false,
+  val splitTunnelingEnabled: Boolean = false,
+  val bypassedPackages: Set<String> = emptySet(),
+  val killSwitchEnabled: Boolean = false,
+  val notificationsEnabled: Boolean = true,
   val dnsPreset: DnsPreset = DnsPreset.CLOUDFLARE,
   val customPrimaryDns: String = "1.1.1.1",
   val customSecondaryDns: String = "8.8.8.8",
