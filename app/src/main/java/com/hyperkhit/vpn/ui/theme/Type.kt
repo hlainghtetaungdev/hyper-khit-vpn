@@ -36,6 +36,13 @@ val HyperKhitTypography =
         fontSize = 16.sp,
         lineHeight = 22.sp,
       ),
+    titleSmall =
+      TextStyle(
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+      ),
     bodyLarge =
       TextStyle(
         fontFamily = PlusJakartaSansFamily,
@@ -50,6 +57,13 @@ val HyperKhitTypography =
         fontSize = 13.sp,
         lineHeight = 18.sp,
       ),
+    bodySmall =
+      TextStyle(
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+      ),
     labelLarge =
       TextStyle(
         fontFamily = PlusJakartaSansFamily,
@@ -57,12 +71,20 @@ val HyperKhitTypography =
         fontSize = 14.sp,
         lineHeight = 20.sp,
       ),
+    labelMedium =
+      TextStyle(
+        fontFamily = PlusJakartaSansFamily,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+      ),
     labelSmall =
       TextStyle(
         fontFamily = JetBrainsMonoFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
+        letterSpacing = 0.3.sp,
+        fontFeatureSettings = "tnum",
       ),
   )

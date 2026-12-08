@@ -9,7 +9,6 @@
 -keepattributes *Annotation*
 -keep class com.hyperkhit.vpn.vpn.HyperKhitVpnService { *; }
 -keep class com.hyperkhit.vpn.vpn.HyperKhitTileService { *; }
--keep class com.hyperkhit.vpn.vpn.BootCompletedReceiver { *; }
 -keep class com.hyperkhit.vpn.model.** { *; }
 -keep class com.hyperkhit.vpn.vpn.TrafficStats { *; }
 -keep class com.google.gson.reflect.TypeToken { *; }

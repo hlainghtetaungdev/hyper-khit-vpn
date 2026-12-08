@@ -1,8 +1,12 @@
 package com.hyperkhit.vpn
 
 import com.google.gson.JsonParser
+import com.hyperkhit.vpn.model.AppSettings
+import com.hyperkhit.vpn.model.DiagnosticCheckItem
+import com.hyperkhit.vpn.model.DiagnosticStatus
 import com.hyperkhit.vpn.model.PingStatus
 import com.hyperkhit.vpn.model.VpnProtocol
+import com.hyperkhit.vpn.network.DiagnosticsRepository
 import com.hyperkhit.vpn.network.SubscriptionRepository
 import com.hyperkhit.vpn.parser.LinkParser
 import com.hyperkhit.vpn.ui.MainViewModel
@@ -13,6 +17,7 @@ import com.hyperkhit.vpn.xray.XrayConfigBuilder
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -121,11 +126,11 @@ class LinkParserAndConfigTest {
   }
 
   @Test
-  fun `xray config builder generates valid tun outbound and stats policy json`() {
+  fun `xray config builder generates valid tun outbound custom dns and stats policy json`() {
     val link =
       "vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@198.51.100.10:443?type=ws&security=tls&sni=cdn.test&host=cdn.test&path=/ray#WSNode"
     val profile = LinkParser.parse(link).getOrThrow()
-    val configJson = XrayConfigBuilder.buildConfigJson(profile)
+    val configJson = XrayConfigBuilder.buildConfigJson(profile, listOf("9.9.9.9", "149.112.112.112"))
 
     val parsed = JsonParser.parseString(configJson).asJsonObject
     assertTrue(parsed.has("inbounds"))
@@ -133,6 +138,11 @@ class LinkParserAndConfigTest {
     assertTrue(parsed.has("routing"))
     assertTrue(parsed.has("stats"))
     assertTrue(parsed.has("policy"))
+    assertTrue(parsed.has("dns"))
+
+    val dnsServers = parsed.getAsJsonObject("dns").getAsJsonArray("servers")
+    assertEquals("9.9.9.9", dnsServers[0].asString)
+    assertEquals("149.112.112.112", dnsServers[1].asString)
 
     val systemPolicy =
       parsed.getAsJsonObject("policy").getAsJsonObject("system")
@@ -144,10 +154,18 @@ class LinkParserAndConfigTest {
     val firstOutbound = parsed.getAsJsonArray("outbounds")[0].asJsonObject
     assertEquals("vless", firstOutbound.get("protocol").asString)
 
-    val delayJson = XrayConfigBuilder.buildDelayTestConfigJson(profile)
-    val delayParsed = JsonParser.parseString(delayJson).asJsonObject
-    assertTrue(!delayParsed.has("inbounds"))
-    assertEquals(2, delayParsed.getAsJsonArray("outbounds").size())
+    // Invalid DNS entries must safely fall back to defaults
+    val sanitizedFallback = XrayConfigBuilder.sanitizeDnsServers(listOf("not-an-ip", "999.1.2.3"))
+    assertEquals(XrayConfigBuilder.DEFAULT_DNS_SERVERS, sanitizedFallback)
+  }
+
+  @Test
+  fun `ipv4 validation accepts valid dns and rejects invalid input`() {
+    assertTrue(AppSettings.isValidDnsIp("1.1.1.1"))
+    assertTrue(AppSettings.isValidDnsIp("94.140.14.14"))
+    assertFalse(AppSettings.isValidDnsIp("256.1.1.1"))
+    assertFalse(AppSettings.isValidDnsIp("dns.google"))
+    assertFalse(AppSettings.isValidDnsIp(""))
   }
 
   @Test
@@ -180,10 +198,12 @@ class LinkParserAndConfigTest {
   }
 
   @Test
-  fun `location flag resolver resolves both flag and country name`() {
+  fun `location flag resolver resolves both flag and country name deterministically`() {
     val thInfo = LocationFlagResolver.resolveLocation("🇹🇭 Bangkok VIP", "th1.example.com")
     assertEquals("🇹🇭", thInfo.flag)
     assertEquals("Thailand", thInfo.countryName)
+    // Cached lookup returns identical result
+    assertEquals(thInfo, LocationFlagResolver.resolveLocation("🇹🇭 Bangkok VIP", "th1.example.com"))
 
     val sgInfo = LocationFlagResolver.resolveLocation("Singapore Ultra", "1.2.3.4")
     assertEquals("🇸🇬", sgInfo.flag)
@@ -226,7 +246,7 @@ class LinkParserAndConfigTest {
   }
 
   @Test
-  fun `country filter and fastest ping sort work cleanly`() {
+  fun `country filter favorites filter and fastest ping sort work cleanly`() {
     val sgSlow =
       LinkParser.parse(
           "vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@sg1.example.com:443?type=ws#SG-Slow"
@@ -263,6 +283,8 @@ class LinkParserAndConfigTest {
         profiles = all,
         searchQuery = "",
         selectedCountry = null,
+        favoritesOnly = false,
+        favoriteIds = emptySet(),
         sortByFastestPing = true,
         pingMap = pingMap,
       )
@@ -273,9 +295,40 @@ class LinkParserAndConfigTest {
         profiles = all,
         searchQuery = "sg",
         selectedCountry = "Singapore",
+        favoritesOnly = false,
+        favoriteIds = emptySet(),
         sortByFastestPing = true,
         pingMap = pingMap,
       )
     assertEquals(listOf(sgSlow.id, sgTimeout.id), filteredSg.map { it.id })
+
+    val filteredFavs =
+      MainViewModel.computeVisibleProfiles(
+        profiles = all,
+        searchQuery = "",
+        selectedCountry = null,
+        favoritesOnly = true,
+        favoriteIds = setOf(sgSlow.id),
+        sortByFastestPing = true,
+        pingMap = pingMap,
+      )
+    assertEquals(listOf(sgSlow.id), filteredFavs.map { it.id })
+  }
+
+  @Test
+  fun `diagnostics masking redacts ip and builds clean summary`() {
+    assertEquals("203.0.*.*", DiagnosticsRepository.maskIpForSummary("203.0.113.45"))
+    val items =
+      listOf(
+        DiagnosticCheckItem(
+          id = "vpn_permission",
+          title = "VPN Permission",
+          detail = "System VPN profile authorized",
+          status = DiagnosticStatus.PASS,
+          latencyMs = 15L,
+        )
+      )
+    val summary = DiagnosticsRepository.buildSanitizedSummary(1_700_000_000_000L, items)
+    assertTrue(summary.contains("[PASS] VPN Permission [15ms]: System VPN profile authorized"))
   }
 }

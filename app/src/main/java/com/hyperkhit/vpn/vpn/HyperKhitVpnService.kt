@@ -22,16 +22,17 @@ import com.google.gson.Gson
 import com.hyperkhit.vpn.MainActivity
 import com.hyperkhit.vpn.R
 import com.hyperkhit.vpn.data.ProfileStorage
+import com.hyperkhit.vpn.model.ConnectionState
 import com.hyperkhit.vpn.model.VpnProfile
 import com.hyperkhit.vpn.util.TrafficFormatter
 import com.hyperkhit.vpn.xray.XrayConfigBuilder
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import libv2ray.CoreCallbackHandler
@@ -44,6 +45,7 @@ class HyperKhitVpnService : VpnService() {
     private const val TAG = "HyperKhitVpnService"
     private const val NOTIFICATION_ID = 1001
     private const val CHANNEL_ID = "hyper_khit_vpn_tunnel"
+    private const val USAGE_FLUSH_INTERVAL_TICKS = 15
 
     const val ACTION_CONNECT = "com.hyperkhit.vpn.action.CONNECT"
     const val ACTION_DISCONNECT = "com.hyperkhit.vpn.action.DISCONNECT"
@@ -104,34 +106,69 @@ class HyperKhitVpnService : VpnService() {
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val gson = Gson()
   private lateinit var storage: ProfileStorage
+  private lateinit var openAppPendingIntent: PendingIntent
+  private lateinit var disconnectPendingIntent: PendingIntent
 
-  private var vpnInterface: ParcelFileDescriptor? = null
-  private var coreController: CoreController? = null
+  @Volatile private var vpnInterface: ParcelFileDescriptor? = null
+  @Volatile private var coreController: CoreController? = null
+  @Volatile private var activeProfile: VpnProfile? = null
+  @Volatile private var activeDnsServers: List<String> = XrayConfigBuilder.DEFAULT_DNS_SERVERS
+
   private var connectJob: Job? = null
   private var statsJob: Job? = null
   private var reconnectJob: Job? = null
-  private var currentProfile: VpnProfile? = null
+
+  private var pendingUpBytes = 0L
+  private var pendingDownBytes = 0L
+  private var pendingDurationMillis = 0L
+  private val usageLock = Any()
+
+  private var connectivityManager: ConnectivityManager? = null
   private var networkCallback: ConnectivityManager.NetworkCallback? = null
-  @Volatile private var lastNetworkHandle: Long? = null
-  @Volatile private var isDisconnecting = false
+  private val callbackRegistered = AtomicBoolean(false)
+  private val networkLostObserved = AtomicBoolean(false)
+  private var autoReconnectAttempts = 0
 
   override fun onCreate() {
     super.onCreate()
     storage = ProfileStorage(applicationContext)
     createNotificationChannel()
+    initCachedPendingIntents()
+    registerNetworkCallbackSafe()
+  }
+
+  private fun initCachedPendingIntents() {
+    val openAppIntent =
+      Intent(this, MainActivity::class.java).apply {
+        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+      }
+    openAppPendingIntent =
+      PendingIntent.getActivity(
+        this,
+        0,
+        openAppIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+
+    val disconnectIntent =
+      Intent(this, HyperKhitVpnService::class.java).apply { action = ACTION_DISCONNECT }
+    disconnectPendingIntent =
+      PendingIntent.getService(
+        this,
+        1,
+        disconnectIntent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     when (intent?.action) {
       ACTION_DISCONNECT -> {
-        isDisconnecting = true
-        serviceScope.launch { storage.setWasConnectedByUser(false) }
-        disconnectAndStop()
+        disconnectAndStop(userRequested = true)
         return START_NOT_STICKY
       }
 
       ACTION_CONNECT -> {
-        isDisconnecting = false
         val profileJson = intent.getStringExtra(EXTRA_PROFILE_JSON)
         val profile =
           profileJson?.let { runCatching { gson.fromJson(it, VpnProfile::class.java) }.getOrNull() }
@@ -142,16 +179,17 @@ class HyperKhitVpnService : VpnService() {
           return START_NOT_STICKY
         }
 
-        currentProfile = profile
-        serviceScope.launch { storage.setWasConnectedByUser(true) }
-        VpnStateHolder.setConnecting(profile)
+        activeProfile = profile
+        networkLostObserved.set(false)
+        autoReconnectAttempts = 0
+
+        VpnStateHolder.setConnecting(profile, activeDnsServers)
         requestTileUpdate(applicationContext)
         promoteToForeground(
           title = getString(R.string.vpn_notification_connecting),
           subtitle = "${profile.locationFlag} ${profile.name}",
         )
 
-        registerNetworkObserver()
         startTunnel(profile)
         return START_STICKY
       }
@@ -166,12 +204,20 @@ class HyperKhitVpnService : VpnService() {
   private fun startTunnel(profile: VpnProfile) {
     connectJob?.cancel()
     statsJob?.cancel()
+    reconnectJob?.cancel()
+
     connectJob =
       serviceScope.launch {
         try {
+          flushPendingUsageStats()
           stopCoreAndCloseTun()
 
-          val tunPfd = establishTunInterface(profile)
+          val settings = storage.getAppSettingsSnapshot()
+          val dnsServers = XrayConfigBuilder.sanitizeDnsServers(settings.effectiveDnsServers)
+          activeDnsServers = dnsServers
+          VpnStateHolder.setConnecting(profile, dnsServers)
+
+          val tunPfd = establishTunInterface(profile, dnsServers)
           vpnInterface = tunPfd
           val tunFd = tunPfd.fd
 
@@ -180,8 +226,8 @@ class HyperKhitVpnService : VpnService() {
             Libv2ray.newCoreController(
               object : CoreCallbackHandler {
                 override fun startup(): Long {
-                  Log.i(TAG, "Xray core startup callback")
-                  VpnStateHolder.setConnected(profile)
+                  Log.i(TAG, "Xray core started")
+                  VpnStateHolder.setConnected(profile, dnsServers)
                   requestTileUpdate(applicationContext)
                   promoteToForeground(
                     title = getString(R.string.vpn_notification_title),
@@ -191,23 +237,24 @@ class HyperKhitVpnService : VpnService() {
                 }
 
                 override fun shutdown(): Long {
-                  Log.i(TAG, "Xray core shutdown callback")
+                  Log.i(TAG, "Xray core shutdown")
                   return 0L
                 }
 
                 override fun onEmitStatus(code: Long, message: String?): Long {
-                  Log.d(TAG, "Xray status [$code]: ${message.orEmpty()}")
                   return 0L
                 }
               }
             )
           coreController = controller
 
-          val xrayConfigJson = XrayConfigBuilder.buildConfigJson(profile)
+          val xrayConfigJson = XrayConfigBuilder.buildConfigJson(profile, dnsServers)
           controller.startLoop(xrayConfigJson, tunFd)
 
           if (controller.isRunning) {
-            VpnStateHolder.setConnected(profile)
+            autoReconnectAttempts = 0
+            VpnStateHolder.setConnected(profile, dnsServers)
+            storage.incrementSessionCount()
             requestTileUpdate(applicationContext)
             promoteToForeground(
               title = getString(R.string.vpn_notification_title),
@@ -218,68 +265,22 @@ class HyperKhitVpnService : VpnService() {
             throw IllegalStateException("Xray core did not enter running state.")
           }
         } catch (t: Throwable) {
-          Log.e(TAG, "Failed to establish VPN tunnel", t)
+          Log.e(TAG, "Failed to establish VPN tunnel: ${t.javaClass.simpleName}")
           stopCoreAndCloseTun()
-          unregisterNetworkObserver()
-          VpnStateHolder.setError(t.message ?: "Failed to start Xray VPN tunnel.")
-          requestTileUpdate(applicationContext)
-          stopForegroundCompat()
-          stopSelf()
-        }
-      }
-  }
+          val settings = runCatching { storage.getAppSettingsSnapshot() }.getOrNull()
+          val canAttemptAutoReconnect =
+            settings?.autoReconnect == true &&
+              !VpnStateHolder.lastDisconnectWasUserRequested &&
+              autoReconnectAttempts < 2
 
-  private fun registerNetworkObserver() {
-    if (networkCallback != null) return
-    val cm = getSystemService(ConnectivityManager::class.java) ?: return
-    val request =
-      NetworkRequest.Builder()
-        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-        .build()
-
-    val callback =
-      object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) {
-          val handle = network.networkHandle
-          val prev = lastNetworkHandle
-          lastNetworkHandle = handle
-          if (prev != null && prev != handle && !isDisconnecting) {
-            scheduleNetworkChangeReconnect()
+          if (canAttemptAutoReconnect) {
+            scheduleAutoReconnect(profile, delayMs = 2_500L)
+          } else {
+            VpnStateHolder.setError("Failed to start secure VPN tunnel.")
+            requestTileUpdate(applicationContext)
+            stopForegroundCompat()
+            stopSelf()
           }
-        }
-      }
-
-    runCatching {
-      cm.registerNetworkCallback(request, callback)
-      networkCallback = callback
-    }
-  }
-
-  private fun unregisterNetworkObserver() {
-    val cb = networkCallback ?: return
-    networkCallback = null
-    val cm = getSystemService(ConnectivityManager::class.java) ?: return
-    runCatching { cm.unregisterNetworkCallback(cb) }
-  }
-
-  private fun scheduleNetworkChangeReconnect() {
-    val profile = currentProfile ?: return
-    reconnectJob?.cancel()
-    reconnectJob =
-      serviceScope.launch {
-        val autoReconnect = runCatching { storage.autoReconnectFlow.first() }.getOrDefault(false)
-        if (!autoReconnect || isDisconnecting) return@launch
-        delay(1_200L)
-        if (!isDisconnecting && currentProfile?.id == profile.id) {
-          Log.i(TAG, "Underlying network changed; auto-reconnecting Xray tunnel")
-          VpnStateHolder.setConnecting(profile)
-          requestTileUpdate(applicationContext)
-          promoteToForeground(
-            title = getString(R.string.vpn_notification_connecting),
-            subtitle = "${profile.locationFlag} ${profile.name}",
-          )
-          startTunnel(profile)
         }
       }
   }
@@ -289,6 +290,7 @@ class HyperKhitVpnService : VpnService() {
     statsJob =
       serviceScope.launch {
         var lastTick = System.currentTimeMillis()
+        var tickCount = 0
         while (isActive && controller.isRunning) {
           delay(1_000L)
           val now = System.currentTimeMillis()
@@ -299,6 +301,18 @@ class HyperKhitVpnService : VpnService() {
             runCatching { controller.queryAllOutboundTrafficStats() }.getOrNull()
           val (deltaUp, deltaDown) = parseTrafficStatsString(rawStats)
           VpnStateHolder.addTrafficDelta(deltaUp, deltaDown, elapsed)
+
+          synchronized(usageLock) {
+            pendingUpBytes += deltaUp
+            pendingDownBytes += deltaDown
+            pendingDurationMillis += elapsed
+          }
+
+          tickCount++
+          if (tickCount >= USAGE_FLUSH_INTERVAL_TICKS) {
+            tickCount = 0
+            flushPendingUsageStats()
+          }
 
           val snapshot = VpnStateHolder.trafficStats.value
           val speedSummary =
@@ -311,20 +325,105 @@ class HyperKhitVpnService : VpnService() {
       }
   }
 
-  private fun establishTunInterface(profile: VpnProfile): ParcelFileDescriptor {
+  private suspend fun flushPendingUsageStats() {
+    val up: Long
+    val down: Long
+    val duration: Long
+    synchronized(usageLock) {
+      up = pendingUpBytes
+      down = pendingDownBytes
+      duration = pendingDurationMillis
+      pendingUpBytes = 0L
+      pendingDownBytes = 0L
+      pendingDurationMillis = 0L
+    }
+    if (up > 0L || down > 0L || duration > 0L) {
+      storage.recordDataUsageDelta(up, down, duration)
+    }
+  }
+
+  private fun registerNetworkCallbackSafe() {
+    val cm = getSystemService(ConnectivityManager::class.java) ?: return
+    connectivityManager = cm
+    val callback =
+      object : ConnectivityManager.NetworkCallback() {
+        override fun onLost(network: Network) {
+          if (VpnStateHolder.connectionState.value == ConnectionState.CONNECTED) {
+            networkLostObserved.set(true)
+          }
+        }
+
+        override fun onAvailable(network: Network) {
+          if (!networkLostObserved.compareAndSet(true, false)) return
+          val profile = activeProfile ?: return
+          if (VpnStateHolder.lastDisconnectWasUserRequested) return
+
+          serviceScope.launch {
+            val settings = runCatching { storage.getAppSettingsSnapshot() }.getOrNull()
+            if (settings?.autoReconnect == true && autoReconnectAttempts < 3) {
+              scheduleAutoReconnect(profile, delayMs = 1_200L)
+            }
+          }
+        }
+      }
+    networkCallback = callback
+
+    val request =
+      NetworkRequest.Builder()
+        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        .build()
+
+    runCatching {
+      cm.registerNetworkCallback(request, callback)
+      callbackRegistered.set(true)
+    }
+  }
+
+  private fun unregisterNetworkCallbackSafe() {
+    if (!callbackRegistered.compareAndSet(true, false)) return
+    val cm = connectivityManager ?: return
+    val cb = networkCallback ?: return
+    runCatching { cm.unregisterNetworkCallback(cb) }
+    networkCallback = null
+  }
+
+  private fun scheduleAutoReconnect(profile: VpnProfile, delayMs: Long) {
+    reconnectJob?.cancel()
+    autoReconnectAttempts++
+    reconnectJob =
+      serviceScope.launch {
+        VpnStateHolder.setConnecting(profile, activeDnsServers)
+        requestTileUpdate(applicationContext)
+        promoteToForeground(
+          title = getString(R.string.vpn_notification_connecting),
+          subtitle = "${profile.locationFlag} ${profile.name}",
+        )
+        delay(delayMs * autoReconnectAttempts)
+        if (!VpnStateHolder.lastDisconnectWasUserRequested) {
+          startTunnel(profile)
+        }
+      }
+  }
+
+  private fun establishTunInterface(
+    profile: VpnProfile,
+    dnsServers: List<String>,
+  ): ParcelFileDescriptor {
     val builder =
       Builder()
         .setSession("Hyper Khit - ${profile.name}")
         .setMtu(1500)
         .addAddress("10.0.0.2", 30)
         .addRoute("0.0.0.0", 0)
-        .addDnsServer("1.1.1.1")
-        .addDnsServer("8.8.8.8")
+
+    XrayConfigBuilder.sanitizeDnsServers(dnsServers).forEach { dns ->
+      builder.addDnsServer(dns)
+    }
 
     try {
       builder.addDisallowedApplication(packageName)
     } catch (e: Exception) {
-      Log.w(TAG, "Could not disallow own package from VPN", e)
+      Log.w(TAG, "Could not disallow own package from VPN")
     }
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -335,14 +434,16 @@ class HyperKhitVpnService : VpnService() {
       ?: throw IllegalStateException("Android VpnService.Builder.establish() returned null.")
   }
 
-  private fun disconnectAndStop() {
+  private fun disconnectAndStop(userRequested: Boolean) {
     connectJob?.cancel()
     statsJob?.cancel()
     reconnectJob?.cancel()
-    unregisterNetworkObserver()
+    VpnStateHolder.setDisconnecting(userRequested = userRequested)
+    requestTileUpdate(applicationContext)
     serviceScope.launch {
+      flushPendingUsageStats()
       stopCoreAndCloseTun()
-      VpnStateHolder.setDisconnected()
+      VpnStateHolder.setDisconnected(userRequested = userRequested)
       requestTileUpdate(applicationContext)
       stopForegroundCompat()
       stopSelf()
@@ -359,7 +460,7 @@ class HyperKhitVpnService : VpnService() {
         }
       }
     } catch (e: Throwable) {
-      Log.w(TAG, "Error stopping Xray core loop", e)
+      Log.w(TAG, "Error stopping Xray core loop")
     } finally {
       coreController = null
     }
@@ -367,7 +468,7 @@ class HyperKhitVpnService : VpnService() {
     try {
       vpnInterface?.close()
     } catch (e: Throwable) {
-      Log.w(TAG, "Error closing TUN interface", e)
+      Log.w(TAG, "Error closing TUN interface")
     } finally {
       vpnInterface = null
     }
@@ -375,15 +476,16 @@ class HyperKhitVpnService : VpnService() {
 
   override fun onRevoke() {
     super.onRevoke()
-    isDisconnecting = true
-    serviceScope.launch { storage.setWasConnectedByUser(false) }
-    disconnectAndStop()
+    disconnectAndStop(userRequested = true)
   }
 
   override fun onDestroy() {
-    unregisterNetworkObserver()
+    unregisterNetworkCallbackSafe()
+    connectJob?.cancel()
+    reconnectJob?.cancel()
+    statsJob?.cancel()
     stopCoreAndCloseTun()
-    VpnStateHolder.setDisconnected()
+    VpnStateHolder.setDisconnected(userRequested = true)
     requestTileUpdate(applicationContext)
     serviceScope.cancel()
     super.onDestroy()
@@ -412,28 +514,6 @@ class HyperKhitVpnService : VpnService() {
   }
 
   private fun buildNotification(title: String, subtitle: String): Notification {
-    val openAppIntent =
-      Intent(this, MainActivity::class.java).apply {
-        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-      }
-    val openAppPendingIntent =
-      PendingIntent.getActivity(
-        this,
-        0,
-        openAppIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-      )
-
-    val disconnectIntent =
-      Intent(this, HyperKhitVpnService::class.java).apply { action = ACTION_DISCONNECT }
-    val disconnectPendingIntent =
-      PendingIntent.getService(
-        this,
-        1,
-        disconnectIntent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-      )
-
     return NotificationCompat.Builder(this, CHANNEL_ID)
       .setSmallIcon(R.drawable.ic_vpn_notification)
       .setContentTitle(title)

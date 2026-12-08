@@ -5,13 +5,20 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hyperkhit.vpn.data.ProfileStorage
+import com.hyperkhit.vpn.model.AppSettings
 import com.hyperkhit.vpn.model.ConnectionState
+import com.hyperkhit.vpn.model.DataUsageStats
+import com.hyperkhit.vpn.model.DiagnosticReport
+import com.hyperkhit.vpn.model.DnsPreset
+import com.hyperkhit.vpn.model.PingHistorySample
 import com.hyperkhit.vpn.model.PingStatus
+import com.hyperkhit.vpn.model.ThemeMode
+import com.hyperkhit.vpn.model.TrafficSample
 import com.hyperkhit.vpn.model.VpnProfile
+import com.hyperkhit.vpn.network.DiagnosticsRepository
 import com.hyperkhit.vpn.network.IpCheckRepository
 import com.hyperkhit.vpn.network.IpCheckState
 import com.hyperkhit.vpn.network.SubscriptionRepository
-import com.hyperkhit.vpn.parser.LinkParser
 import com.hyperkhit.vpn.vpn.HyperKhitVpnService
 import com.hyperkhit.vpn.vpn.TrafficStats
 import com.hyperkhit.vpn.vpn.VpnStateHolder
@@ -22,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +43,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -51,6 +60,8 @@ data class MainUiState(
   val profiles: List<VpnProfile> = emptyList(),
   val visibleProfiles: List<VpnProfile> = emptyList(),
   val countryFilters: List<CountryFilterOption> = emptyList(),
+  val favoriteIds: Set<String> = emptySet(),
+  val favoritesOnly: Boolean = false,
   val searchQuery: String = "",
   val selectedCountry: String? = null,
   val sortByFastestPing: Boolean = true,
@@ -62,9 +73,11 @@ data class MainUiState(
   val isSyncing: Boolean = false,
   val isPinging: Boolean = false,
   val isFindingFastest: Boolean = false,
-  val autoReconnectEnabled: Boolean = false,
   val ipCheckState: IpCheckState = IpCheckState.Idle,
   val pingMap: Map<String, PingStatus> = emptyMap(),
+  val pingHistoryMap: Map<String, List<PingHistorySample>> = emptyMap(),
+  val appSettings: AppSettings = AppSettings(),
+  val dataUsageStats: DataUsageStats = DataUsageStats(),
 )
 
 private data class SyncAndPingState(
@@ -73,30 +86,44 @@ private data class SyncAndPingState(
   val isPinging: Boolean = false,
   val isFindingFastest: Boolean = false,
   val pingMap: Map<String, PingStatus> = emptyMap(),
+  val pingHistoryMap: Map<String, List<PingHistorySample>> = emptyMap(),
 )
 
 private data class FilterAndSortState(
   val searchQuery: String = "",
   val selectedCountry: String? = null,
+  val favoritesOnly: Boolean = false,
   val sortByFastestPing: Boolean = true,
 )
 
-private data class ExtraControlState(
-  val autoReconnectEnabled: Boolean = false,
+private data class TunnelSessionState(
+  val connectionState: ConnectionState = ConnectionState.DISCONNECTED,
+  val activeProfileId: String? = null,
+  val connectedSinceMillis: Long? = null,
   val ipCheckState: IpCheckState = IpCheckState.Idle,
+)
+
+private data class PreferencesBundle(
+  val favoriteIds: Set<String> = emptySet(),
+  val appSettings: AppSettings = AppSettings(),
+  val dataUsageStats: DataUsageStats = DataUsageStats(),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
   private val storage = ProfileStorage(application.applicationContext)
 
-  private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 6)
+  private val _snackbarMessages = MutableSharedFlow<String>(extraBufferCapacity = 8)
   val snackbarMessages = _snackbarMessages.asSharedFlow()
 
   private val _showPromoDialog = MutableStateFlow(false)
   val showPromoDialog: StateFlow<Boolean> = _showPromoDialog.asStateFlow()
 
   val trafficStatsFlow: StateFlow<TrafficStats> = VpnStateHolder.trafficStats
+  val trafficHistoryFlow: StateFlow<List<TrafficSample>> = VpnStateHolder.trafficHistory
+
+  private val _diagnosticReport = MutableStateFlow(DiagnosticReport())
+  val diagnosticReport: StateFlow<DiagnosticReport> = _diagnosticReport.asStateFlow()
 
   private val _isSyncing = MutableStateFlow(false)
   private val _isPinging = MutableStateFlow(false)
@@ -106,73 +133,98 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
   private val _searchQuery = MutableStateFlow("")
   private val _selectedCountry = MutableStateFlow<String?>(null)
+  private val _favoritesOnly = MutableStateFlow(false)
   private val _sortByFastestPing = MutableStateFlow(true)
 
+  private var syncJob: Job? = null
   private var pingJob: Job? = null
   private var connectBestJob: Job? = null
   private var ipCheckJob: Job? = null
+  private var diagnosticsJob: Job? = null
 
   private val syncPingStateFlow =
     combine(
-      storage.subscriptionUrlFlow,
-      _isSyncing,
-      _isPinging,
-      _isFindingFastest,
-      _pingMap,
-    ) { subUrl, syncing, pinging, findingFastest, pings ->
-      SyncAndPingState(
-        subscriptionUrl = subUrl,
-        isSyncing = syncing,
-        isPinging = pinging,
-        isFindingFastest = findingFastest,
-        pingMap = pings,
-      )
-    }
+        storage.subscriptionUrlFlow,
+        _isSyncing,
+        _isPinging,
+        _isFindingFastest,
+        _pingMap,
+        storage.pingHistoryFlow,
+      ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        SyncAndPingState(
+          subscriptionUrl = values[0] as String,
+          isSyncing = values[1] as Boolean,
+          isPinging = values[2] as Boolean,
+          isFindingFastest = values[3] as Boolean,
+          pingMap = values[4] as Map<String, PingStatus>,
+          pingHistoryMap = values[5] as Map<String, List<PingHistorySample>>,
+        )
+      }
+      .distinctUntilChanged()
 
   private val filterSortStateFlow =
     combine(
-      _searchQuery,
-      _selectedCountry,
-      _sortByFastestPing,
-    ) { query, country, sortFastest ->
-      FilterAndSortState(
-        searchQuery = query,
-        selectedCountry = country,
-        sortByFastestPing = sortFastest,
-      )
-    }
+        _searchQuery,
+        _selectedCountry,
+        _favoritesOnly,
+        _sortByFastestPing,
+      ) { query, country, favOnly, sortFastest ->
+        FilterAndSortState(
+          searchQuery = query,
+          selectedCountry = country,
+          favoritesOnly = favOnly,
+          sortByFastestPing = sortFastest,
+        )
+      }
+      .distinctUntilChanged()
 
-  private val extraControlStateFlow =
+  private val tunnelSessionFlow =
     combine(
-      storage.autoReconnectFlow,
-      _ipCheckState,
-    ) { autoReconnect, ipState ->
-      ExtraControlState(
-        autoReconnectEnabled = autoReconnect,
-        ipCheckState = ipState,
-      )
-    }
+        VpnStateHolder.connectionState,
+        VpnStateHolder.activeProfileId,
+        VpnStateHolder.connectedSinceMillis,
+        _ipCheckState,
+      ) { connState, activeId, connectedSince, ipState ->
+        TunnelSessionState(
+          connectionState = connState,
+          activeProfileId = activeId,
+          connectedSinceMillis = connectedSince,
+          ipCheckState = ipState,
+        )
+      }
+      .distinctUntilChanged()
+
+  private val preferencesBundleFlow =
+    combine(
+        storage.favoriteIdsFlow,
+        storage.appSettingsFlow,
+        storage.dataUsageStatsFlow,
+      ) { favs, settings, usage ->
+        PreferencesBundle(
+          favoriteIds = favs,
+          appSettings = settings,
+          dataUsageStats = usage,
+        )
+      }
+      .distinctUntilChanged()
 
   val uiState: StateFlow<MainUiState> =
     combine(
         storage.profilesFlow,
         storage.selectedProfileIdFlow,
-        VpnStateHolder.connectionState,
-        VpnStateHolder.activeProfileId,
-        VpnStateHolder.connectedSinceMillis,
+        tunnelSessionFlow,
         syncPingStateFlow,
         filterSortStateFlow,
-        extraControlStateFlow,
+        preferencesBundleFlow,
       ) { values ->
         @Suppress("UNCHECKED_CAST")
         val profiles = values[0] as List<VpnProfile>
         val selectedId = values[1] as String?
-        val connState = values[2] as ConnectionState
-        val activeId = values[3] as String?
-        val connectedSince = values[4] as Long?
-        val syncPing = values[5] as SyncAndPingState
-        val filterSort = values[6] as FilterAndSortState
-        val extra = values[7] as ExtraControlState
+        val tunnel = values[2] as TunnelSessionState
+        val syncPing = values[3] as SyncAndPingState
+        val filterSort = values[4] as FilterAndSortState
+        val prefs = values[5] as PreferencesBundle
 
         val countryFilters = buildCountryFilters(profiles)
         val effectiveCountry =
@@ -183,6 +235,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             profiles = profiles,
             searchQuery = filterSort.searchQuery,
             selectedCountry = effectiveCountry,
+            favoritesOnly = filterSort.favoritesOnly,
+            favoriteIds = prefs.favoriteIds,
             sortByFastestPing = filterSort.sortByFastestPing,
             pingMap = syncPing.pingMap,
           )
@@ -192,20 +246,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
           profiles = profiles,
           visibleProfiles = visibleProfiles,
           countryFilters = countryFilters,
+          favoriteIds = prefs.favoriteIds,
+          favoritesOnly = filterSort.favoritesOnly,
           searchQuery = filterSort.searchQuery,
           selectedCountry = effectiveCountry,
           sortByFastestPing = filterSort.sortByFastestPing,
           selectedProfile = selected,
-          connectionState = connState,
-          activeProfileId = activeId,
-          connectedSinceMillis = connectedSince,
+          connectionState = tunnel.connectionState,
+          activeProfileId = tunnel.activeProfileId,
+          connectedSinceMillis = tunnel.connectedSinceMillis,
           subscriptionUrl = syncPing.subscriptionUrl,
           isSyncing = syncPing.isSyncing,
           isPinging = syncPing.isPinging,
           isFindingFastest = syncPing.isFindingFastest,
-          autoReconnectEnabled = extra.autoReconnectEnabled,
-          ipCheckState = extra.ipCheckState,
+          ipCheckState = tunnel.ipCheckState,
           pingMap = syncPing.pingMap,
+          pingHistoryMap = syncPing.pingHistoryMap,
+          appSettings = prefs.appSettings,
+          dataUsageStats = prefs.dataUsageStats,
         )
       }
       .flowOn(Dispatchers.Default)
@@ -224,7 +282,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       }
     }
 
-    // Automatically check exit IP and 204 tunnel latency whenever VPN connects
+    // Automatically check exit IP and country whenever VPN connects
     viewModelScope.launch {
       combine(VpnStateHolder.connectionState, VpnStateHolder.activeProfileId) { state, profileId ->
           state to profileId
@@ -248,8 +306,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       }
     }
 
-    // Automatically load and pre-ping servers in the background on startup
-    syncSubscription(showFeedback = false)
+    // Automatically update servers from the backend subscription on app launch
+    autoUpdateSubscription(showFeedback = false)
   }
 
   fun openPromoDialog() {
@@ -265,19 +323,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun setAutoReconnect(enabled: Boolean) {
-    viewModelScope.launch(Dispatchers.IO) {
-      storage.setAutoReconnect(enabled)
-    }
-  }
-
   fun refreshIpCheck() {
     if (VpnStateHolder.connectionState.value != ConnectionState.CONNECTED) return
     ipCheckJob?.cancel()
     ipCheckJob =
       viewModelScope.launch(Dispatchers.IO) {
         _ipCheckState.value = IpCheckState.Checking
-        val result = IpCheckRepository.checkTunnelIpAndLatency()
+        val result = IpCheckRepository.checkTunnelIpAndCountry()
         if (VpnStateHolder.connectionState.value == ConnectionState.CONNECTED) {
           _ipCheckState.value =
             result.fold(
@@ -290,33 +342,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       }
   }
 
-  fun syncSubscription(showFeedback: Boolean = true) {
+  fun autoUpdateSubscription(showFeedback: Boolean = false) {
     if (_isSyncing.value) return
-    viewModelScope.launch(Dispatchers.IO) {
-      _isSyncing.value = true
-      val url = storage.subscriptionUrlFlow.first()
-      val result = SubscriptionRepository.fetchProfiles(url)
-      result.fold(
-        onSuccess = { fetched ->
-          val merged = storage.replaceSubscriptionProfiles(fetched)
-          _isSyncing.value = false
-          if (showFeedback) {
-            _snackbarMessages.tryEmit("Updated ${fetched.size} servers from subscription.")
-          }
-          pingProfilesTcp(merged)
-        },
-        onFailure = { error ->
-          _isSyncing.value = false
-          val existing = storage.getProfilesSnapshot()
-          if (showFeedback || existing.isEmpty()) {
-            _snackbarMessages.tryEmit(error.message ?: "Failed to update subscription.")
-          }
-          if (existing.isNotEmpty()) {
-            pingProfilesTcp(existing)
-          }
-        },
-      )
-    }
+    syncJob?.cancel()
+    syncJob =
+      viewModelScope.launch(Dispatchers.IO) {
+        _isSyncing.value = true
+        val url = storage.subscriptionUrlFlow.first()
+        val result = SubscriptionRepository.fetchProfiles(url)
+        result.fold(
+          onSuccess = { fetched ->
+            val merged = storage.replaceSubscriptionProfiles(fetched)
+            _isSyncing.value = false
+            if (showFeedback) {
+              _snackbarMessages.tryEmit("Updated ${fetched.size} servers.")
+            }
+            pingProfilesTcp(merged)
+          },
+          onFailure = { error ->
+            _isSyncing.value = false
+            val existing = storage.getProfilesSnapshot()
+            if (showFeedback || existing.isEmpty()) {
+              _snackbarMessages.tryEmit(error.message ?: "Failed to update servers.")
+            }
+            if (existing.isNotEmpty()) {
+              pingProfilesTcp(existing)
+            }
+          },
+        )
+      }
   }
 
   fun connectWithAutoFastest() {
@@ -349,7 +403,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return@launch
           }
 
-          val bestProfile = findFastestWorkingProfile(profiles)
+          val bestProfile = findFastestTcpProfile(profiles, forceRefresh = false)
           storage.selectProfile(bestProfile.id)
           _isFindingFastest.value = false
           HyperKhitVpnService.start(getApplication(), bestProfile)
@@ -369,14 +423,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return@launch
       }
       _isFindingFastest.value = true
-      val bestProfile = findFastestWorkingProfile(profiles)
+      val bestProfile = findFastestTcpProfile(profiles, forceRefresh = true)
       _isFindingFastest.value = false
 
       storage.selectProfile(bestProfile.id)
       val state = VpnStateHolder.connectionState.value
-      if (
-        state == ConnectionState.CONNECTED || state == ConnectionState.CONNECTING
-      ) {
+      if (state == ConnectionState.CONNECTED || state == ConnectionState.CONNECTING) {
         HyperKhitVpnService.start(getApplication(), bestProfile)
       }
       val pingText =
@@ -388,19 +440,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  private suspend fun findFastestWorkingProfile(profiles: List<VpnProfile>): VpnProfile {
+  private suspend fun findFastestTcpProfile(
+    profiles: List<VpnProfile>,
+    forceRefresh: Boolean,
+  ): VpnProfile {
     val currentPings = _pingMap.value.toMutableMap()
-    val needsMeasure = profiles.filter { currentPings[it.id] !is PingStatus.Success }
+    val targets =
+      if (forceRefresh) {
+        profiles
+      } else {
+        profiles.filter { currentPings[it.id] !is PingStatus.Success }
+      }
 
-    if (needsMeasure.isNotEmpty()) {
+    if (targets.isNotEmpty()) {
       _pingMap.update { map ->
         val next = map.toMutableMap()
-        needsMeasure.forEach { next[it.id] = PingStatus.Measuring }
+        targets.forEach { next[it.id] = PingStatus.Measuring }
         next
       }
       val tcpSemaphore = Semaphore(8)
       val measured =
-        needsMeasure
+        targets
           .map { profile ->
             viewModelScope.async(Dispatchers.IO) {
               tcpSemaphore.withPermit {
@@ -412,118 +472,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
           }
           .awaitAll()
 
+      val now = System.currentTimeMillis()
+      val historyBatch = LinkedHashMap<String, PingHistorySample>(measured.size)
       _pingMap.update { map ->
         val next = map.toMutableMap()
         measured.forEach { (id, status) ->
           next[id] = status
           currentPings[id] = status
+          historyBatch[id] =
+            PingHistorySample(now, (status as? PingStatus.Success)?.latencyMs)
         }
         next
       }
+      storage.appendPingHistoryBatch(historyBatch)
     }
 
-    // Verify top 3 lowest-latency candidates via real Xray 204 proxy delay test
-    val topCandidates =
-      profiles
-        .mapNotNull { profile ->
-          val ping = currentPings[profile.id] as? PingStatus.Success ?: return@mapNotNull null
-          profile to ping.latencyMs
-        }
-        .sortedBy { it.second }
-        .take(3)
-        .map { it.first }
-
-    val candidatesToTest = topCandidates.ifEmpty { profiles.take(3) }
-    val appContext = getApplication<Application>()
-
-    var best204Profile: VpnProfile? = null
-    var best204Ms = Long.MAX_VALUE
-
-    for (candidate in candidatesToTest) {
-      _pingMap.update { it + (candidate.id to PingStatus.Measuring) }
-      val delay204 = SubscriptionRepository.measureRealProxyPingMs(appContext, candidate)
-      if (delay204 != null) {
-        _pingMap.update { it + (candidate.id to PingStatus.Success(delay204)) }
-        if (delay204 < best204Ms) {
-          best204Ms = delay204
-          best204Profile = candidate
-        }
-      } else {
-        // Restore TCP ping if available, else mark Timeout
-        val tcpFallback = currentPings[candidate.id] as? PingStatus.Success
-        _pingMap.update { it + (candidate.id to (tcpFallback ?: PingStatus.Timeout)) }
+    return profiles
+      .mapNotNull { profile ->
+        val ping = currentPings[profile.id] as? PingStatus.Success ?: return@mapNotNull null
+        profile to ping.latencyMs
       }
-    }
-
-    return best204Profile ?: topCandidates.firstOrNull() ?: profiles.first()
+      .minByOrNull { it.second }
+      ?.first ?: profiles.first()
   }
 
-  fun importKey(rawInput: String) {
-    viewModelScope.launch(Dispatchers.IO) {
-      val parsed = LinkParser.parse(rawInput)
-      parsed.fold(
-        onSuccess = { profile ->
-          val saved = storage.saveOrSelectProfile(profile)
-          _snackbarMessages.tryEmit("Imported ${saved.name}")
-          val state = VpnStateHolder.connectionState.value
-          if (state == ConnectionState.CONNECTED || state == ConnectionState.CONNECTING) {
-            HyperKhitVpnService.start(getApplication(), saved)
-          }
-          pingSingleServerInternal(saved)
-        },
-        onFailure = { error ->
-          _snackbarMessages.tryEmit(error.message ?: "Invalid or malformed server key.")
-        },
-      )
-    }
-  }
-
-  fun pingAllRealProxy204() {
+  fun pingAllServers() {
     val profiles = uiState.value.profiles
     if (profiles.isEmpty()) {
       _snackbarMessages.tryEmit("No servers available to ping.")
       return
     }
-    pingJob?.cancel()
-    pingJob =
-      viewModelScope.launch(Dispatchers.IO) {
-        _isPinging.value = true
-        _pingMap.update { current ->
-          val next = current.toMutableMap()
-          profiles.forEach { next[it.id] = PingStatus.Measuring }
-          next
-        }
-
-        val appContext = getApplication<Application>()
-        val semaphore = Semaphore(3)
-        profiles
-          .map { profile ->
-            async(Dispatchers.IO) {
-              semaphore.withPermit {
-                val ms = SubscriptionRepository.measureRealProxyPingMs(appContext, profile)
-                val status = if (ms != null) PingStatus.Success(ms) else PingStatus.Timeout
-                _pingMap.update { current -> current + (profile.id to status) }
-              }
-            }
-          }
-          .awaitAll()
-
-        _isPinging.value = false
-      }
+    pingProfilesTcp(profiles)
   }
 
   fun pingSingleServer(profile: VpnProfile) {
     viewModelScope.launch(Dispatchers.IO) {
-      pingSingleServerInternal(profile)
+      _pingMap.update { it + (profile.id to PingStatus.Measuring) }
+      val ms = SubscriptionRepository.measureTcpPingMs(profile.address, profile.port)
+      val status = if (ms != null) PingStatus.Success(ms) else PingStatus.Timeout
+      _pingMap.update { it + (profile.id to status) }
+      storage.appendPingHistoryBatch(
+        mapOf(profile.id to PingHistorySample(System.currentTimeMillis(), ms))
+      )
     }
-  }
-
-  private suspend fun pingSingleServerInternal(profile: VpnProfile) {
-    _pingMap.update { it + (profile.id to PingStatus.Measuring) }
-    val appContext = getApplication<Application>()
-    val ms = SubscriptionRepository.measureRealProxyPingMs(appContext, profile)
-    val status = if (ms != null) PingStatus.Success(ms) else PingStatus.Timeout
-    _pingMap.update { it + (profile.id to status) }
   }
 
   private fun pingProfilesTcp(profiles: List<VpnProfile>) {
@@ -538,20 +529,53 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
           next
         }
 
+        val resultChannel = Channel<Pair<String, PingStatus>>(Channel.UNLIMITED)
+        val historyBatch = LinkedHashMap<String, PingHistorySample>(profiles.size)
+        val now = System.currentTimeMillis()
+
+        // Batch UI state updates every ~120ms so Compose skips per-item recomposition storms
+        val collectorJob =
+          launch {
+            val pending = LinkedHashMap<String, PingStatus>()
+            while (isActive) {
+              val firstItem = resultChannel.receiveCatching().getOrNull() ?: break
+              pending[firstItem.first] = firstItem.second
+              historyBatch[firstItem.first] =
+                PingHistorySample(now, (firstItem.second as? PingStatus.Success)?.latencyMs)
+
+              delay(120L)
+              while (true) {
+                val extra = resultChannel.tryReceive().getOrNull() ?: break
+                pending[extra.first] = extra.second
+                historyBatch[extra.first] =
+                  PingHistorySample(now, (extra.second as? PingStatus.Success)?.latencyMs)
+              }
+
+              val batchCopy = pending.toMap()
+              pending.clear()
+              _pingMap.update { current -> current + batchCopy }
+            }
+            if (pending.isNotEmpty()) {
+              _pingMap.update { current -> current + pending }
+            }
+          }
+
         val semaphore = Semaphore(6)
         profiles
           .map { profile ->
             async(Dispatchers.IO) {
               semaphore.withPermit {
                 val ms = SubscriptionRepository.measureTcpPingMs(profile.address, profile.port)
-                val status =
-                  if (ms != null) PingStatus.Success(ms) else PingStatus.Timeout
-                _pingMap.update { current -> current + (profile.id to status) }
+                val status = if (ms != null) PingStatus.Success(ms) else PingStatus.Timeout
+                resultChannel.trySend(profile.id to status)
               }
             }
           }
           .awaitAll()
 
+        resultChannel.close()
+        collectorJob.join()
+        storage.appendPingHistoryBatch(historyBatch)
         _isPinging.value = false
       }
   }
@@ -565,8 +589,96 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       if (_selectedCountry.value == countryName) null else countryName
   }
 
+  fun onToggleFavoritesOnly() {
+    _favoritesOnly.update { !it }
+  }
+
   fun onToggleSortByPing() {
     _sortByFastestPing.update { !it }
+  }
+
+  fun toggleFavorite(profileId: String) {
+    viewModelScope.launch(Dispatchers.IO) {
+      storage.toggleFavorite(profileId)
+    }
+  }
+
+  fun setThemeMode(mode: ThemeMode) {
+    viewModelScope.launch(Dispatchers.IO) { storage.setThemeMode(mode) }
+  }
+
+  fun cycleThemeMode() {
+    val current = uiState.value.appSettings.themeMode
+    val next =
+      when (current) {
+        ThemeMode.SYSTEM -> ThemeMode.DARK
+        ThemeMode.DARK -> ThemeMode.LIGHT
+        ThemeMode.LIGHT -> ThemeMode.SYSTEM
+      }
+    setThemeMode(next)
+  }
+
+  fun setAutoReconnect(enabled: Boolean) {
+    viewModelScope.launch(Dispatchers.IO) { storage.setAutoReconnect(enabled) }
+  }
+
+  fun setDnsConfig(preset: DnsPreset, primary: String, secondary: String): Boolean {
+    if (preset == DnsPreset.CUSTOM) {
+      if (!AppSettings.isValidDnsIp(primary)) {
+        _snackbarMessages.tryEmit("Enter a valid Primary IPv4 DNS address (e.g., 1.1.1.1).")
+        return false
+      }
+      if (secondary.isNotBlank() && !AppSettings.isValidDnsIp(secondary)) {
+        _snackbarMessages.tryEmit("Enter a valid Secondary IPv4 DNS address or leave blank.")
+        return false
+      }
+    }
+
+    viewModelScope.launch(Dispatchers.IO) {
+      storage.setDnsConfig(preset, primary, secondary)
+      val message =
+        if (VpnStateHolder.connectionState.value == ConnectionState.CONNECTED) {
+          "DNS saved (${preset.label}). Reconnect to apply to active tunnel."
+        } else {
+          "DNS updated to ${preset.label}."
+        }
+      _snackbarMessages.tryEmit(message)
+    }
+    return true
+  }
+
+  fun setAnimationsEnabled(enabled: Boolean) {
+    viewModelScope.launch(Dispatchers.IO) { storage.setAnimationsEnabled(enabled) }
+  }
+
+  fun setHapticsEnabled(enabled: Boolean) {
+    viewModelScope.launch(Dispatchers.IO) { storage.setHapticsEnabled(enabled) }
+  }
+
+  fun resetDataUsage() {
+    viewModelScope.launch(Dispatchers.IO) {
+      storage.resetDataUsage()
+      _snackbarMessages.tryEmit("Data usage statistics cleared.")
+    }
+  }
+
+  fun runDiagnostics() {
+    diagnosticsJob?.cancel()
+    diagnosticsJob =
+      viewModelScope.launch(Dispatchers.IO) {
+        val currentUi = uiState.value
+        _diagnosticReport.update { it.copy(isRunning = true) }
+        val report =
+          DiagnosticsRepository.runDiagnostics(
+            context = getApplication(),
+            selectedProfile =
+              currentUi.profiles.firstOrNull { it.id == currentUi.activeProfileId }
+                ?: currentUi.selectedProfile,
+            subscriptionUrl = currentUi.subscriptionUrl,
+            dnsServers = currentUi.appSettings.effectiveDnsServers,
+          )
+        _diagnosticReport.value = report
+      }
   }
 
   fun selectProfile(profile: VpnProfile) {
@@ -583,20 +695,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun deleteProfile(profile: VpnProfile) {
-    viewModelScope.launch(Dispatchers.IO) {
-      val state = VpnStateHolder.connectionState.value
-      if (
-        (state == ConnectionState.CONNECTED || state == ConnectionState.CONNECTING) &&
-          VpnStateHolder.activeProfileId.value == profile.id
-      ) {
-        HyperKhitVpnService.stop(getApplication())
-      }
-      storage.deleteProfile(profile.id)
-      _snackbarMessages.tryEmit("Removed ${profile.name}")
-    }
-  }
-
   fun disconnectVpn() {
     connectBestJob?.cancel()
     _isFindingFastest.value = false
@@ -605,6 +703,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
   fun showError(message: String) {
     _snackbarMessages.tryEmit(message)
+  }
+
+  override fun onCleared() {
+    syncJob?.cancel()
+    pingJob?.cancel()
+    connectBestJob?.cancel()
+    ipCheckJob?.cancel()
+    diagnosticsJob?.cancel()
+    super.onCleared()
   }
 
   companion object {
@@ -632,19 +739,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       profiles: List<VpnProfile>,
       searchQuery: String,
       selectedCountry: String?,
+      favoritesOnly: Boolean = false,
+      favoriteIds: Set<String> = emptySet(),
       sortByFastestPing: Boolean,
       pingMap: Map<String, PingStatus>,
     ): List<VpnProfile> {
-      val trimmedQuery = searchQuery.trim().lowercase()
+      val trimmedQuery = searchQuery.trim().lowercase(Locale.ROOT)
       val filtered =
         profiles.filter { profile ->
+          val matchesFavorite = !favoritesOnly || profile.id in favoriteIds
           val matchesCountry =
             selectedCountry == null || profile.countryName == selectedCountry
           val matchesQuery =
             trimmedQuery.isEmpty() ||
-              profile.name.lowercase().contains(trimmedQuery) ||
-              profile.countryName.lowercase().contains(trimmedQuery)
-          matchesCountry && matchesQuery
+              profile.name.lowercase(Locale.ROOT).contains(trimmedQuery) ||
+              profile.countryName.lowercase(Locale.ROOT).contains(trimmedQuery)
+          matchesFavorite && matchesCountry && matchesQuery
         }
 
       if (!sortByFastestPing) return filtered

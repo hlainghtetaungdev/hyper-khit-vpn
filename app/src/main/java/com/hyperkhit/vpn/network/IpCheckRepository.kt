@@ -19,7 +19,7 @@ data class IpCheckResult(
   val countryName: String,
   val countryFlag: String,
   val isp: String,
-  val latencyMs: Long?,
+  val rttMs: Long?,
 )
 
 @Immutable
@@ -35,42 +35,17 @@ object IpCheckRepository {
   private const val LOCAL_SOCKS_HOST = "127.0.0.1"
   private const val LOCAL_SOCKS_PORT = 10808
 
-  suspend fun checkTunnelIpAndLatency(): Result<IpCheckResult> =
+  suspend fun checkTunnelIpAndCountry(): Result<IpCheckResult> =
     withContext(Dispatchers.IO) {
       runCatching {
         val socksProxy =
           Proxy(Proxy.Type.SOCKS, InetSocketAddress(LOCAL_SOCKS_HOST, LOCAL_SOCKS_PORT))
-
-        val latencyMs = measure204ThroughProxy(socksProxy)
+        val startNanos = System.nanoTime()
         val info = fetchIpInfoThroughProxy(socksProxy)
-        info.copy(latencyMs = latencyMs ?: info.latencyMs)
+        val elapsedMs = ((System.nanoTime() - startNanos) / 1_000_000L).coerceAtLeast(1L)
+        info.copy(rttMs = elapsedMs)
       }
     }
-
-  private fun measure204ThroughProxy(proxy: Proxy): Long? {
-    return runCatching {
-        val startNanos = System.nanoTime()
-        val conn =
-          (URL(SubscriptionRepository.DEFAULT_204_TEST_URL).openConnection(proxy) as HttpURLConnection)
-            .apply {
-              requestMethod = "GET"
-              connectTimeout = 6_000
-              readTimeout = 6_000
-              instanceFollowRedirects = false
-            }
-        try {
-          val code = conn.responseCode
-          if (code in 200..299) {
-            ((System.nanoTime() - startNanos) / 1_000_000L).coerceAtLeast(1L)
-          } else {
-            null
-          }
-        } finally {
-          conn.disconnect()
-        }
-      }
-      .getOrNull()
-  }
 
   private fun fetchIpInfoThroughProxy(proxy: Proxy): IpCheckResult {
     val primary = runCatching { queryIpWhoIs(proxy) }.getOrNull()
@@ -85,7 +60,7 @@ object IpCheckRepository {
       countryName = "Connected",
       countryFlag = "🌐",
       isp = "",
-      latencyMs = null,
+      rttMs = null,
     )
   }
 
@@ -110,7 +85,7 @@ object IpCheckRepository {
       countryName = countryName,
       countryFlag = flag,
       isp = isp,
-      latencyMs = null,
+      rttMs = null,
     )
   }
 
@@ -132,7 +107,7 @@ object IpCheckRepository {
       countryName = countryName,
       countryFlag = flag,
       isp = isp,
-      latencyMs = null,
+      rttMs = null,
     )
   }
 

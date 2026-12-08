@@ -1,6 +1,7 @@
 package com.hyperkhit.vpn.util
 
 import androidx.compose.runtime.Immutable
+import java.util.concurrent.ConcurrentHashMap
 
 @Immutable
 data class LocationInfo(
@@ -9,6 +10,9 @@ data class LocationInfo(
 )
 
 object LocationFlagResolver {
+
+  private const val MAX_CACHE_SIZE = 512
+  private val locationCache = ConcurrentHashMap<String, LocationInfo>()
 
   private val isoCountryNames =
     mapOf(
@@ -88,6 +92,18 @@ object LocationFlagResolver {
     )
 
   fun resolveLocation(name: String, address: String): LocationInfo {
+    val cacheKey = "$name\u0000$address"
+    locationCache[cacheKey]?.let { return it }
+
+    val computed = computeLocation(name = name, address = address)
+    if (locationCache.size >= MAX_CACHE_SIZE) {
+      locationCache.clear()
+    }
+    locationCache[cacheKey] = computed
+    return computed
+  }
+
+  private fun computeLocation(name: String, address: String): LocationInfo {
     extractExistingFlagEmoji(name)?.let { flag ->
       val iso = flagEmojiToIso(flag)
       val country = iso?.let { isoCountryNames[it] } ?: iso ?: "Other"

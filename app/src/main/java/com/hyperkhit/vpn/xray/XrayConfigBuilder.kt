@@ -9,9 +9,14 @@ import com.hyperkhit.vpn.model.VpnProtocol
 object XrayConfigBuilder {
 
   private val gson = GsonBuilder().setPrettyPrinting().create()
+  val DEFAULT_DNS_SERVERS = listOf("1.1.1.1", "8.8.8.8")
 
-  fun buildConfigJson(profile: VpnProfile): String {
+  fun buildConfigJson(
+    profile: VpnProfile,
+    dnsServers: List<String> = DEFAULT_DNS_SERVERS,
+  ): String {
     val root = JsonObject()
+    val sanitizedDns = sanitizeDnsServers(dnsServers)
 
     // Log
     val logObj = JsonObject().apply { addProperty("loglevel", "warning") }
@@ -36,8 +41,7 @@ object XrayConfigBuilder {
     val dnsObj =
       JsonObject().apply {
         val servers = JsonArray().apply {
-          add("1.1.1.1")
-          add("8.8.8.8")
+          sanitizedDns.forEach { add(it) }
         }
         add("servers", servers)
       }
@@ -100,30 +104,6 @@ object XrayConfigBuilder {
       }
     root.add("routing", routing)
 
-    return gson.toJson(root)
-  }
-
-  fun buildDelayTestConfigJson(profile: VpnProfile): String {
-    val root = JsonObject()
-    root.add("log", JsonObject().apply { addProperty("loglevel", "none") })
-    root.add(
-      "dns",
-      JsonObject().apply {
-        add("servers", JsonArray().apply { add("1.1.1.1"); add("8.8.8.8") })
-      },
-    )
-    root.add(
-      "outbounds",
-      JsonArray().apply {
-        add(buildProxyOutbound(profile))
-        add(
-          JsonObject().apply {
-            addProperty("tag", "direct")
-            addProperty("protocol", "freedom")
-          }
-        )
-      },
-    )
     return gson.toJson(root)
   }
 
@@ -372,5 +352,14 @@ object XrayConfigBuilder {
         }
       }
     }
+  }
+
+  fun sanitizeDnsServers(dnsServers: List<String>): List<String> {
+    val valid =
+      dnsServers
+        .map { it.trim() }
+        .filter { com.hyperkhit.vpn.model.AppSettings.isValidDnsIp(it) }
+        .distinct()
+    return valid.ifEmpty { DEFAULT_DNS_SERVERS }
   }
 }

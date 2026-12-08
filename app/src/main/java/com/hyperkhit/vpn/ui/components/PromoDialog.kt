@@ -46,13 +46,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hyperkhit.vpn.R
-import com.hyperkhit.vpn.ui.theme.AccentBlue
-import com.hyperkhit.vpn.ui.theme.DeepNavy
-import com.hyperkhit.vpn.ui.theme.MutedSlate
-import com.hyperkhit.vpn.ui.theme.OutlineIce
-import com.hyperkhit.vpn.ui.theme.PrimaryBlue
+import com.hyperkhit.vpn.ui.theme.HyperKhitTheme
 import com.hyperkhit.vpn.ui.theme.PureWhite
-import com.hyperkhit.vpn.ui.theme.SoftIceBlue
 
 private const val TELEGRAM_CHANNEL_URL = "https://t.me/hyperkhit"
 private const val WEBSITE_URL = "https://www.hyperkhit.com"
@@ -63,6 +58,9 @@ fun PromoWelcomeDialog(
 ) {
   val uriHandler = LocalUriHandler.current
   var dontShowToday by remember { mutableStateOf(false) }
+  val colors = HyperKhitTheme.colors
+  val primaryBlue = MaterialTheme.colorScheme.primary
+  val secondaryBlue = MaterialTheme.colorScheme.secondary
 
   Dialog(
     onDismissRequest = { onDismiss(dontShowToday) },
@@ -80,8 +78,8 @@ fun PromoWelcomeDialog(
           .padding(horizontal = 20.dp)
           .testTag("promo_welcome_dialog"),
       shape = RoundedCornerShape(28.dp),
-      color = PureWhite,
-      border = BorderStroke(1.dp, OutlineIce),
+      color = colors.cardSurface,
+      border = BorderStroke(1.dp, colors.borderSubtle),
       shadowElevation = 10.dp,
     ) {
       Column(
@@ -96,7 +94,7 @@ fun PromoWelcomeDialog(
           Text(
             text = stringResource(R.string.promo_title),
             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            color = DeepNavy,
+            color = colors.textPrimary,
             modifier = Modifier.weight(1f),
           )
           IconButton(
@@ -106,20 +104,20 @@ fun PromoWelcomeDialog(
             Icon(
               imageVector = Icons.Rounded.Close,
               contentDescription = "Close",
-              tint = MutedSlate,
+              tint = colors.textSecondary,
             )
           }
         }
 
         Surface(
           shape = RoundedCornerShape(16.dp),
-          color = SoftIceBlue.copy(alpha = 0.65f),
-          border = BorderStroke(1.dp, OutlineIce),
+          color = colors.softAccentBg.copy(alpha = 0.65f),
+          border = BorderStroke(1.dp, colors.borderSubtle),
         ) {
           Text(
             text = stringResource(R.string.promo_body),
             style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-            color = DeepNavy,
+            color = colors.textPrimary,
             modifier = Modifier.padding(14.dp),
           )
         }
@@ -137,7 +135,7 @@ fun PromoWelcomeDialog(
             shape = RoundedCornerShape(14.dp),
             colors =
               ButtonDefaults.buttonColors(
-                containerColor = AccentBlue,
+                containerColor = secondaryBlue,
                 contentColor = PureWhite,
               ),
           ) {
@@ -162,8 +160,8 @@ fun PromoWelcomeDialog(
             shape = RoundedCornerShape(14.dp),
             colors =
               ButtonDefaults.filledTonalButtonColors(
-                containerColor = SoftIceBlue,
-                contentColor = PrimaryBlue,
+                containerColor = colors.softAccentBg,
+                contentColor = primaryBlue,
               ),
           ) {
             Icon(
@@ -191,12 +189,12 @@ fun PromoWelcomeDialog(
           Checkbox(
             checked = dontShowToday,
             onCheckedChange = { dontShowToday = it },
-            colors = CheckboxDefaults.colors(checkedColor = PrimaryBlue),
+            colors = CheckboxDefaults.colors(checkedColor = primaryBlue),
           )
           Text(
             text = stringResource(R.string.promo_dont_show_today),
             style = MaterialTheme.typography.bodySmall,
-            color = MutedSlate,
+            color = colors.textSecondary,
           )
         }
 
@@ -210,7 +208,7 @@ fun PromoWelcomeDialog(
           Text(
             text = stringResource(R.string.promo_continue_btn),
             style = MaterialTheme.typography.labelLarge,
-            color = PrimaryBlue,
+            color = primaryBlue,
           )
         }
       }

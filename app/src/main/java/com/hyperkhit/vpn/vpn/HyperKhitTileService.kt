@@ -43,11 +43,14 @@ class HyperKhitTileService : TileService() {
   override fun onClick() {
     super.onClick()
     val currentState = VpnStateHolder.connectionState.value
+    if (currentState == ConnectionState.DISCONNECTING) {
+      return
+    }
     if (
       currentState == ConnectionState.CONNECTED || currentState == ConnectionState.CONNECTING
     ) {
       HyperKhitVpnService.stop(applicationContext)
-      updateTileAppearance(ConnectionState.DISCONNECTED, null)
+      updateTileAppearance(ConnectionState.DISCONNECTING, null)
       return
     }
 
@@ -110,6 +113,12 @@ class HyperKhitTileService : TileService() {
         tile.state = Tile.STATE_ACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
           tile.subtitle = getString(R.string.action_connecting)
+        }
+      }
+      ConnectionState.DISCONNECTING -> {
+        tile.state = Tile.STATE_INACTIVE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          tile.subtitle = getString(R.string.status_disconnecting)
         }
       }
       ConnectionState.DISCONNECTED,

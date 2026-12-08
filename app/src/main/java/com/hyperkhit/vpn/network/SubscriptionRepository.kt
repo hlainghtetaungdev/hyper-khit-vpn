@@ -1,9 +1,7 @@
 package com.hyperkhit.vpn.network
 
-import android.content.Context
 import com.hyperkhit.vpn.model.VpnProfile
 import com.hyperkhit.vpn.parser.LinkParser
-import com.hyperkhit.vpn.xray.XrayConfigBuilder
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
@@ -14,14 +12,10 @@ import java.nio.charset.StandardCharsets
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import libv2ray.Libv2ray
 
 object SubscriptionRepository {
 
   const val DEFAULT_SUBSCRIPTION_URL = "https://api.hlainghtetaung.com/vpn-key/api.php"
-  const val DEFAULT_204_TEST_URL = "https://www.gstatic.com/generate_204"
-
-  @Volatile private var coreEnvInitialized = false
 
   suspend fun fetchProfiles(
     subscriptionUrl: String = DEFAULT_SUBSCRIPTION_URL
@@ -76,28 +70,6 @@ object SubscriptionRepository {
           }
           val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L
           elapsedMs.coerceAtLeast(1L)
-        }
-        .getOrNull()
-    }
-
-  suspend fun measureRealProxyPingMs(
-    context: Context,
-    profile: VpnProfile,
-    testUrl: String = DEFAULT_204_TEST_URL,
-  ): Long? =
-    withContext(Dispatchers.IO) {
-      runCatching {
-          if (!coreEnvInitialized) {
-            synchronized(this@SubscriptionRepository) {
-              if (!coreEnvInitialized) {
-                Libv2ray.initCoreEnv(context.filesDir.absolutePath, "")
-                coreEnvInitialized = true
-              }
-            }
-          }
-          val configJson = XrayConfigBuilder.buildDelayTestConfigJson(profile)
-          val delayMs = Libv2ray.measureOutboundDelay(configJson, testUrl)
-          if (delayMs > 0L) delayMs else null
         }
         .getOrNull()
     }

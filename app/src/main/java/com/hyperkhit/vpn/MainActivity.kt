@@ -2,7 +2,6 @@ package com.hyperkhit.vpn
 
 import android.Manifest
 import android.app.Activity
-import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
@@ -29,12 +28,13 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     setContent {
-      HyperKhitVpnTheme {
-        val viewModel: MainViewModel = viewModel()
-        val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-        val showPromoDialog by viewModel.showPromoDialog.collectAsStateWithLifecycle()
-        val snackbarHostState = remember { SnackbarHostState() }
+      val viewModel: MainViewModel = viewModel()
+      val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+      val diagnosticReport by viewModel.diagnosticReport.collectAsStateWithLifecycle()
+      val showPromoDialog by viewModel.showPromoDialog.collectAsStateWithLifecycle()
+      val snackbarHostState = remember { SnackbarHostState() }
 
+      HyperKhitVpnTheme(themeMode = uiState.appSettings.themeMode) {
         val vpnPermissionLauncher =
           rememberLauncherForActivityResult(
             contract = ActivityResultContracts.StartActivityForResult()
@@ -72,6 +72,8 @@ class MainActivity : ComponentActivity() {
         HyperKhitScreen(
           uiState = uiState,
           trafficStatsFlow = viewModel.trafficStatsFlow,
+          trafficHistoryFlow = viewModel.trafficHistoryFlow,
+          diagnosticReport = diagnosticReport,
           showPromoDialog = showPromoDialog,
           snackbarHostState = snackbarHostState,
           onOpenPromoDialog = { viewModel.openPromoDialog() },
@@ -79,6 +81,9 @@ class MainActivity : ComponentActivity() {
             viewModel.dismissPromoDialog(dontShowToday)
           },
           onToggleConnection = {
+            if (uiState.connectionState == ConnectionState.DISCONNECTING) {
+              return@HyperKhitScreen
+            }
             if (
               uiState.isFindingFastest ||
                 uiState.connectionState == ConnectionState.CONNECTED ||
@@ -99,31 +104,28 @@ class MainActivity : ComponentActivity() {
               }
             }
           },
-          onImportClipboard = {
-            val clipboard = getSystemService(ClipboardManager::class.java)
-            val clipText =
-              clipboard?.primaryClip?.takeIf { it.itemCount > 0 }
-                ?.getItemAt(0)
-                ?.coerceToText(this@MainActivity)
-                ?.toString()
-                .orEmpty()
-            if (clipText.isBlank()) {
-              viewModel.showError(getString(R.string.error_empty_clipboard))
-            } else {
-              viewModel.importKey(clipText)
-            }
-          },
-          onSyncSubscription = { viewModel.syncSubscription(showFeedback = true) },
+          onRetrySync = { viewModel.autoUpdateSubscription(showFeedback = true) },
           onAutoSelectFastest = { viewModel.autoSelectFastestServer() },
-          onPingAll204 = { viewModel.pingAllRealProxy204() },
+          onPingAll = { viewModel.pingAllServers() },
           onRefreshIpCheck = { viewModel.refreshIpCheck() },
-          onToggleAutoReconnect = { enabled -> viewModel.setAutoReconnect(enabled) },
           onSelectServer = { profile -> viewModel.selectProfile(profile) },
           onPingSingleServer = { profile -> viewModel.pingSingleServer(profile) },
-          onDeleteServer = { profile -> viewModel.deleteProfile(profile) },
+          onToggleFavorite = { profileId -> viewModel.toggleFavorite(profileId) },
+          onToggleFavoritesOnly = { viewModel.onToggleFavoritesOnly() },
           onSearchQueryChange = { query -> viewModel.onSearchQueryChange(query) },
           onSelectCountryFilter = { country -> viewModel.onSelectCountryFilter(country) },
           onToggleSortByPing = { viewModel.onToggleSortByPing() },
+          onCycleThemeMode = { viewModel.cycleThemeMode() },
+          onSelectThemeMode = { mode -> viewModel.setThemeMode(mode) },
+          onToggleAutoReconnect = { enabled -> viewModel.setAutoReconnect(enabled) },
+          onSaveDnsConfig = { preset, primary, secondary ->
+            viewModel.setDnsConfig(preset, primary, secondary)
+          },
+          onToggleAnimations = { enabled -> viewModel.setAnimationsEnabled(enabled) },
+          onToggleHaptics = { enabled -> viewModel.setHapticsEnabled(enabled) },
+          onResetDataUsage = { viewModel.resetDataUsage() },
+          onRunDiagnostics = { viewModel.runDiagnostics() },
+          onShowMessage = { msg -> viewModel.showError(msg) },
         )
       }
     }
