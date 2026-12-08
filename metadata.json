@@ -1,0 +1,6 @@
+{
+  "name": "Hyper Khit VPN",
+  "description": "Fast, clean Material 3 Android VPN client supporting VMess, VLESS, and Shadowsocks via Xray-core.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
