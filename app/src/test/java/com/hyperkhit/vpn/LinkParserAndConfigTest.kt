@@ -576,6 +576,7 @@ class LinkParserAndConfigTest {
     var connectError: String? = null
     var disconnected = false
     var openedUrl: String? = null
+    var pingPayload: String? = null
 
     val bridge =
       AndroidBridge(
@@ -584,6 +585,7 @@ class LinkParserAndConfigTest {
         onDisconnectRequested = { disconnected = true },
         onGetVpnStatus = { "CONNECTED" },
         onOpenExternalUrl = { openedUrl = it },
+        onPingServersRequested = { pingPayload = it },
       )
 
     bridge.connectVpn(
@@ -606,6 +608,26 @@ class LinkParserAndConfigTest {
     bridge.openExternalUrl("javascript:alert(1)")
     bridge.openExternalUrl("file:///etc/passwd")
     assertEquals(null, openedUrl)
+
+    val pingInput =
+      """
+      [
+        {"id":"101","raw_uri":"vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@sg1.example.com:443?type=ws#SG"},
+        {"id":"202","host":"hxi.knlvpn.com","port":80}
+      ]
+      """
+        .trimIndent()
+    bridge.pingServers(pingInput)
+    assertEquals(pingInput, pingPayload)
+
+    val targets = WebBridgeConfigParser.parsePingTargets(pingInput)
+    assertEquals(2, targets.size)
+    assertEquals("101", targets[0].id)
+    assertEquals("sg1.example.com", targets[0].host)
+    assertEquals(443, targets[0].port)
+    assertEquals("202", targets[1].id)
+    assertEquals("hxi.knlvpn.com", targets[1].host)
+    assertEquals(80, targets[1].port)
   }
 
   @Test

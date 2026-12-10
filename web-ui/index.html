@@ -471,6 +471,14 @@
       align-items: center;
       gap: 10px;
       min-width: 0;
+      flex: 1;
+    }
+
+    .selected-pill-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     .selected-flag {
@@ -525,6 +533,46 @@
       background: var(--blue);
     }
 
+    /* Ping Badge */
+    .ping-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .ping-badge.is-good {
+      background: var(--green-soft);
+      border-color: rgba(5, 150, 105, 0.25);
+      color: var(--green);
+    }
+
+    .ping-badge.is-warn {
+      background: var(--amber-soft);
+      border-color: rgba(217, 119, 6, 0.25);
+      color: var(--amber);
+    }
+
+    .ping-badge.is-bad {
+      background: var(--red-soft);
+      border-color: rgba(220, 38, 38, 0.24);
+      color: var(--red);
+    }
+
+    .ping-badge.is-measuring {
+      background: var(--blue-soft);
+      border-color: rgba(37, 99, 235, 0.22);
+      color: var(--blue);
+    }
+
     /* Server Directory */
     .section-head {
       display: flex;
@@ -532,6 +580,12 @@
       justify-content: space-between;
       gap: 10px;
       padding: 2px 2px 0;
+    }
+
+    .section-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
     }
 
     .section-title {
@@ -545,6 +599,38 @@
       font-size: 12px;
       font-weight: 700;
       color: var(--ink-muted);
+    }
+
+    .section-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      min-height: 34px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .mini-btn.active {
+      background: var(--blue-soft);
+      border-color: rgba(37, 99, 235, 0.35);
+      color: var(--blue);
+    }
+
+    .mini-btn.spinning svg {
+      animation: spin 0.85s linear infinite;
     }
 
     .filter-bar {
@@ -619,7 +705,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 11px;
+      gap: 10px;
       padding: 12px 13px;
       border-radius: var(--radius-md);
       border: 1.5px solid var(--border);
@@ -689,7 +775,7 @@
     .server-right {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
@@ -703,6 +789,8 @@
       justify-content: center;
       background: #FFFFFF;
       color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 800;
       transition: all 0.15s ease;
     }
 
@@ -866,13 +954,29 @@
             <div id="selected-sub" class="selected-sub">Tap any node below</div>
           </div>
         </div>
-        <span id="selected-proto" class="proto-badge">--</span>
+        <div class="selected-pill-right">
+          <span id="selected-ping" class="ping-badge">--</span>
+          <span id="selected-proto" class="proto-badge">--</span>
+        </div>
       </div>
     </section>
 
     <div class="section-head">
-      <h2 class="section-title">Servers</h2>
-      <span id="server-count" class="server-count">0 nodes</span>
+      <div class="section-title-wrap">
+        <h2 class="section-title">Servers</h2>
+        <span id="server-count" class="server-count">0 nodes</span>
+      </div>
+      <div class="section-tools">
+        <button id="btn-sort-fastest" class="mini-btn active" type="button" title="Sort by lowest ping">
+          Fastest
+        </button>
+        <button id="btn-ping" class="mini-btn" type="button" aria-label="Test server ping">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+          </svg>
+          <span>Ping</span>
+        </button>
+      </div>
     </div>
 
     <div class="filter-bar" role="tablist" aria-label="Server Protocol Filter">
@@ -939,12 +1043,16 @@
         vpnState: "DISCONNECTED",
         vpnMessage: "Select a server and tap Connect",
         servers: [],
+        pingMap: {},
+        isPinging: false,
+        sortByFastest: true,
         notification: null,
         notifDismissed: false,
         selectedServerId: safeLocalGet(SELECTED_ID_STORAGE_KEY) || "",
         filter: "all",
         search: "",
         lastDecodedJson: "",
+        lastPingSignature: "",
         isSyncing: false,
         durationSeconds: 0,
         downloadBps: 0,
@@ -971,8 +1079,11 @@
         selectedFlag: document.getElementById("selected-flag"),
         selectedName: document.getElementById("selected-name"),
         selectedSub: document.getElementById("selected-sub"),
+        selectedPing: document.getElementById("selected-ping"),
         selectedProto: document.getElementById("selected-proto"),
         serverCount: document.getElementById("server-count"),
+        btnSortFastest: document.getElementById("btn-sort-fastest"),
+        btnPing: document.getElementById("btn-ping"),
         searchInput: document.getElementById("search-input"),
         serverList: document.getElementById("server-list"),
         btnTelegram: document.getElementById("btn-telegram"),
@@ -1095,6 +1206,62 @@
         return "v2ray";
       }
 
+      function applyPingBadge(badgeEl, pingValue) {
+        badgeEl.classList.remove("is-good", "is-warn", "is-bad", "is-measuring");
+        if (pingValue === "measuring") {
+          badgeEl.classList.add("is-measuring");
+          badgeEl.textContent = "...";
+          return;
+        }
+        if (typeof pingValue === "number") {
+          if (pingValue > 0) {
+            badgeEl.textContent = Math.round(pingValue) + " ms";
+            if (pingValue <= 150) {
+              badgeEl.classList.add("is-good");
+            } else if (pingValue <= 320) {
+              badgeEl.classList.add("is-warn");
+            } else {
+              badgeEl.classList.add("is-bad");
+            }
+            return;
+          }
+          if (pingValue === -1) {
+            badgeEl.classList.add("is-bad");
+            badgeEl.textContent = "Timeout";
+            return;
+          }
+        }
+        badgeEl.textContent = "--";
+      }
+
+      function pingAllServers(force) {
+        if (!state.servers.length) return;
+        if (!window.AndroidBridge || typeof window.AndroidBridge.pingServers !== "function") {
+          return;
+        }
+        const sig = state.servers.map(function (s) { return s.id; }).join(",");
+        if (!force && sig === state.lastPingSignature && Object.keys(state.pingMap).length > 0) {
+          return;
+        }
+        state.lastPingSignature = sig;
+        state.isPinging = true;
+        el.btnPing.classList.add("spinning");
+
+        const targets = [];
+        for (let i = 0; i < state.servers.length; i++) {
+          const s = state.servers[i];
+          state.pingMap[s.id] = "measuring";
+          if (s.protocol === "ssh") {
+            targets.push({ id: s.id, host: s.host, port: s.port });
+          } else {
+            targets.push({ id: s.id, raw_uri: s.raw_uri });
+          }
+        }
+        renderHeroAndStatus();
+        renderServerList();
+        window.AndroidBridge.pingServers(JSON.stringify(targets));
+      }
+
       function applyDecodedJson(decodedJson, fromCache) {
         if (!decodedJson || typeof decodedJson !== "string") return false;
         const trimmed = decodedJson.trim();
@@ -1135,6 +1302,7 @@
         }
 
         renderAll();
+        pingAllServers(!fromCache);
         return true;
       }
 
@@ -1145,15 +1313,30 @@
         return state.servers.length > 0 ? state.servers[0] : null;
       }
 
+      function pingSortScore(server) {
+        const val = state.pingMap[server.id];
+        if (typeof val === "number" && val > 0) return val;
+        if (val === "measuring") return 99998;
+        if (val === -1) return 999999;
+        return 100000;
+      }
+
       function getFilteredServers() {
         const q = state.search.trim().toLowerCase();
-        return state.servers.filter(function (s) {
+        const filtered = state.servers.filter(function (s) {
           if (state.filter === "ssh" && s.protocol !== "ssh") return false;
           if (state.filter === "v2ray" && s.protocol === "ssh") return false;
           if (!q) return true;
           const hay = (s.name + " " + s.country + " " + s.protocol + " " + s.host).toLowerCase();
           return hay.indexOf(q) !== -1;
         });
+
+        if (state.sortByFastest) {
+          filtered.sort(function (a, b) {
+            return pingSortScore(a) - pingSortScore(b);
+          });
+        }
+        return filtered;
       }
 
       function formatDuration(totalSeconds) {
@@ -1245,12 +1428,14 @@
           el.selectedSub.textContent = sel.protocol === "ssh"
             ? "MEC • " + sel.host + ":" + sel.port
             : (sel.country || "Global") + " • " + sel.protocol.toUpperCase();
+          applyPingBadge(el.selectedPing, state.pingMap[sel.id]);
           el.selectedProto.textContent = sel.protocol === "ssh" ? "MEC SSH" : sel.protocol.toUpperCase();
           el.selectedProto.classList.toggle("is-ssh", sel.protocol === "ssh");
         } else {
           el.selectedFlag.textContent = "🌐";
           el.selectedName.textContent = state.isSyncing ? "Syncing encrypted nodes..." : "No server loaded";
           el.selectedSub.textContent = "Tap refresh to fetch servers";
+          applyPingBadge(el.selectedPing, null);
           el.selectedProto.textContent = "--";
           el.selectedProto.classList.remove("is-ssh");
         }
@@ -1259,6 +1444,7 @@
       function renderServerList() {
         const list = getFilteredServers();
         el.serverCount.textContent = list.length + (list.length === 1 ? " node" : " nodes");
+        el.btnSortFastest.classList.toggle("active", state.sortByFastest);
 
         while (el.serverList.firstChild) {
           el.serverList.removeChild(el.serverList.firstChild);
@@ -1323,6 +1509,10 @@
           const right = document.createElement("div");
           right.className = "server-right";
 
+          const ping = document.createElement("span");
+          ping.className = "ping-badge";
+          applyPingBadge(ping, state.pingMap[srv.id]);
+
           const badge = document.createElement("span");
           badge.className = "proto-badge" + (srv.protocol === "ssh" ? " is-ssh" : "");
           badge.textContent = srv.protocol === "ssh" ? "SSH" : srv.protocol.toUpperCase();
@@ -1333,6 +1523,7 @@
             check.textContent = "✓";
           }
 
+          right.appendChild(ping);
           right.appendChild(badge);
           right.appendChild(check);
           card.appendChild(left);
@@ -1491,9 +1682,29 @@
         }
       };
 
+      window.onServerPingUpdated = function (serverId, latencyMs) {
+        if (!serverId) return;
+        state.pingMap[String(serverId)] = Number(latencyMs);
+        renderHeroAndStatus();
+        renderServerList();
+      };
+
+      window.onServerPingsComplete = function () {
+        state.isPinging = false;
+        el.btnPing.classList.remove("spinning");
+        renderHeroAndStatus();
+        renderServerList();
+      };
+
       // Event bindings
       el.btnConnect.addEventListener("click", onConnectButtonClick);
       el.btnSync.addEventListener("click", function () { syncFromBackend(); });
+      el.btnPing.addEventListener("click", function () { pingAllServers(true); });
+      el.btnSortFastest.addEventListener("click", function () {
+        state.sortByFastest = !state.sortByFastest;
+        renderServerList();
+      });
+
       el.notifCloseBtn.addEventListener("click", function () {
         state.notifDismissed = true;
         renderNotification();

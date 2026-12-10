@@ -11,6 +11,7 @@ class AndroidBridge(
   private val onGetVpnStatus: () -> String,
   private val onOpenExternalUrl: (String) -> Unit,
   private val onNativeSyncRequested: () -> Unit = {},
+  private val onPingServersRequested: (String) -> Unit = {},
 ) {
 
   @JavascriptInterface
@@ -41,6 +42,14 @@ class AndroidBridge(
   @JavascriptInterface
   fun requestNativeSync() {
     onNativeSyncRequested()
+  }
+
+  @JavascriptInterface
+  fun pingServers(serversJson: String?) {
+    val payload = serversJson?.trim().orEmpty()
+    if (payload.isNotEmpty()) {
+      onPingServersRequested(payload)
+    }
   }
 
   companion object {

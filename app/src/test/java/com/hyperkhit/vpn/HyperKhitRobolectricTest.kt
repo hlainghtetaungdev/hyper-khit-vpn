@@ -71,6 +71,8 @@ class HyperKhitRobolectricTest {
     assertTrue(html.contains("AndroidBridge"))
     assertTrue(html.contains("onVpnStateChanged"))
     assertTrue(html.contains("onNativeApiSync"))
+    assertTrue(html.contains("pingServers"))
+    assertTrue(html.contains("onServerPingUpdated"))
     assertTrue(!html.contains("api.hlainghtetaung.com/vpn-key/api.php"))
     assertTrue(!html.contains("raw.githubusercontent.com/hlainghtetaungdev/mec"))
   }

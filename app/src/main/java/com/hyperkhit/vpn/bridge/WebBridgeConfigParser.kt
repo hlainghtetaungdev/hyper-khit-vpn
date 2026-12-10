@@ -12,7 +12,58 @@ import com.hyperkhit.vpn.parser.MecServerParser
 import java.io.StringReader
 import java.util.UUID
 
+data class PingTarget(val id: String, val host: String, val port: Int)
+
 object WebBridgeConfigParser {
+
+  fun parsePingTargets(serversJson: String): List<PingTarget> {
+    val trimmed = serversJson.trim()
+    if (trimmed.isEmpty()) return emptyList()
+    val root =
+      runCatching {
+          val reader = JsonReader(StringReader(trimmed)).apply { isLenient = true }
+          JsonParser.parseReader(reader)
+        }
+        .getOrNull()
+        ?: return emptyList()
+    if (!root.isJsonArray) return emptyList()
+
+    val targets = mutableListOf<PingTarget>()
+    val seenIds = HashSet<String>()
+    for (el in root.asJsonArray) {
+      if (!el.isJsonObject) continue
+      val obj = el.asJsonObject
+      val id = obj.getString("id").trim()
+      if (id.isEmpty() || !seenIds.add(id)) continue
+
+      val directHost =
+        obj.getString("host").ifBlank { obj.getString("address") }.ifBlank { obj.getString("ip") }.trim()
+      val directPort = obj.getInt("port", default = -1)
+      if (directHost.isNotEmpty() && directPort in 1..65535) {
+        targets.add(PingTarget(id = id, host = directHost, port = directPort))
+        continue
+      }
+
+      val embeddedUri =
+        listOf("raw_uri", "rawLink", "raw_link", "uri", "link", "url", "key")
+          .asSequence()
+          .map { obj.getString(it).trim() }
+          .firstOrNull { hasSupportedUriScheme(it) }
+      if (embeddedUri != null) {
+        val parsed = LinkParser.parse(embeddedUri).getOrNull()
+        if (parsed != null && parsed.address.isNotBlank() && parsed.port in 1..65535) {
+          targets.add(PingTarget(id = id, host = parsed.address, port = parsed.port))
+          continue
+        }
+      }
+
+      val fallback = parse(obj.toString()).getOrNull()
+      if (fallback != null && fallback.address.isNotBlank() && fallback.port in 1..65535) {
+        targets.add(PingTarget(id = id, host = fallback.address, port = fallback.port))
+      }
+    }
+    return targets
+  }
 
   fun parse(configInput: String): Result<VpnProfile> {
     val trimmed = configInput.trim()

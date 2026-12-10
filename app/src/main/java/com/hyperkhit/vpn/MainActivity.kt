@@ -41,10 +41,13 @@ import com.hyperkhit.vpn.vpn.VpnStateHolder
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
@@ -91,6 +94,7 @@ class MainActivity : ComponentActivity() {
   private var pendingConnectProfile: VpnProfile? = null
   private var notificationPromptedThisSession = false
   private var connectedTickerJob: Job? = null
+  private var pingServersJob: Job? = null
   private var lastPushedSignature: String? = null
 
   private val vpnPermissionLauncher =
@@ -185,6 +189,7 @@ class MainActivity : ComponentActivity() {
         onGetVpnStatus = { mapBridgeStatus(VpnStateHolder.connectionState.value) },
         onOpenExternalUrl = { safeUrl -> runOnUiThread { openExternalBrowser(safeUrl) } },
         onNativeSyncRequested = { handleNativeSyncRequest() },
+        onPingServersRequested = { serversJson -> handlePingServersRequest(serversJson) },
       )
     targetWebView.addJavascriptInterface(bridge, "AndroidBridge")
 
@@ -313,6 +318,58 @@ class MainActivity : ComponentActivity() {
         }
       }
     }
+  }
+
+  private fun handlePingServersRequest(serversJson: String) {
+    pingServersJob?.cancel()
+    pingServersJob =
+      lifecycleScope.launch(Dispatchers.IO) {
+        val targets =
+          com.hyperkhit.vpn.bridge.WebBridgeConfigParser.parsePingTargets(serversJson)
+        if (targets.isEmpty()) {
+          if (::webView.isInitialized) {
+            webView.post {
+              webView.evaluateJavascript(
+                "if (typeof window.onServerPingsComplete === 'function') { window.onServerPingsComplete(); }",
+                null,
+              )
+            }
+          }
+          return@launch
+        }
+
+        val semaphore = Semaphore(6)
+        coroutineScope {
+          for (target in targets) {
+            launch {
+              val pingMs =
+                semaphore.withPermit {
+                  SubscriptionRepository.measureTcpPingMs(
+                    host = target.host,
+                    port = target.port,
+                    timeoutMs = 2500,
+                  )
+                }
+              val idJs = JSONObject.quote(target.id)
+              val msValue = pingMs ?: -1L
+              val jsCall =
+                "if (typeof window.onServerPingUpdated === 'function') { window.onServerPingUpdated($idJs, $msValue); }"
+              if (::webView.isInitialized) {
+                webView.post { webView.evaluateJavascript(jsCall, null) }
+              }
+            }
+          }
+        }
+
+        if (::webView.isInitialized) {
+          webView.post {
+            webView.evaluateJavascript(
+              "if (typeof window.onServerPingsComplete === 'function') { window.onServerPingsComplete(); }",
+              null,
+            )
+          }
+        }
+      }
   }
 
   private fun handleConnectFromBridge(profile: VpnProfile) {
@@ -491,6 +548,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onDestroy() {
     connectedTickerJob?.cancel()
+    pingServersJob?.cancel()
     if (::webView.isInitialized) {
       webView.removeJavascriptInterface("AndroidBridge")
       webView.stopLoading()
