@@ -53,6 +53,7 @@ import com.hyperkhit.vpn.model.DiagnosticReport
 import com.hyperkhit.vpn.model.DnsPreset
 import com.hyperkhit.vpn.model.InstalledAppInfo
 import com.hyperkhit.vpn.model.MainTab
+import com.hyperkhit.vpn.model.ServerCategory
 import com.hyperkhit.vpn.model.ThemeMode
 import com.hyperkhit.vpn.model.TrafficSample
 import com.hyperkhit.vpn.model.VpnProfile
@@ -89,6 +90,8 @@ fun HyperKhitScreen(
   onToggleConnection: () -> Unit,
   onSyncAndPingAll: () -> Unit,
   onAutoSelectFastest: () -> Unit,
+  onSelectServerCategory: (ServerCategory) -> Unit,
+  onSaveMecUrl: (String) -> Unit,
   onRefreshIpCheck: () -> Unit,
   onSelectServer: (VpnProfile) -> Unit,
   onPingSingleServer: (VpnProfile) -> Unit,
@@ -179,6 +182,8 @@ fun HyperKhitScreen(
                   onAutoSelectFastest()
                   currentTab = MainTab.HOME
                 },
+                onSelectCategory = onSelectServerCategory,
+                onSaveMecUrl = onSaveMecUrl,
                 onSetFavoritesOnly = onSetFavoritesOnly,
                 onSelectCountryFilter = onSelectCountryFilter,
                 onSearchQueryChange = onSearchQueryChange,

@@ -24,11 +24,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CellTower
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -41,6 +45,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,12 +58,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hyperkhit.vpn.R
 import com.hyperkhit.vpn.model.ConnectionState
 import com.hyperkhit.vpn.model.PingStatus
+import com.hyperkhit.vpn.model.ServerCategory
 import com.hyperkhit.vpn.model.VpnProfile
 import com.hyperkhit.vpn.ui.MainUiState
 import com.hyperkhit.vpn.ui.theme.AppLocaleStrings
@@ -68,6 +78,8 @@ fun ServersTabScreen(
   uiState: MainUiState,
   onSyncAndPingAll: () -> Unit,
   onAutoSelectFastest: () -> Unit,
+  onSelectCategory: (ServerCategory) -> Unit,
+  onSaveMecUrl: (String) -> Unit,
   onSetFavoritesOnly: (Boolean) -> Unit,
   onSelectCountryFilter: (String?) -> Unit,
   onSearchQueryChange: (String) -> Unit,
@@ -80,6 +92,12 @@ fun ServersTabScreen(
   val colors = HyperKhitTheme.colors
   val primaryBlue = MaterialTheme.colorScheme.primary
   val haptic = LocalHapticFeedback.current
+  val isMecTab = uiState.selectedCategory == ServerCategory.MEC
+
+  val allSimProfilesCount =
+    remember(uiState.profiles) { uiState.profiles.count { it.safeCategory == ServerCategory.ALL_SIM_WIFI } }
+  val mecProfilesCount =
+    remember(uiState.profiles) { uiState.profiles.count { it.safeCategory == ServerCategory.MEC } }
 
   Column(
     modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -119,6 +137,14 @@ fun ServersTabScreen(
       }
     }
 
+    // Category Switcher ("All SIM & WiFi" | "MEC")
+    ServerCategoryTabs(
+      selectedCategory = uiState.selectedCategory,
+      allSimCount = allSimProfilesCount,
+      mecCount = mecProfilesCount,
+      onSelectCategory = onSelectCategory,
+    )
+
     // Scrollable Server List (includes Search, Filter Chips, and Fastest Server so compact screens never pinch the list)
     LazyColumn(
       modifier = Modifier.weight(1f).fillMaxWidth().testTag("servers_lazy_column"),
@@ -134,7 +160,7 @@ fun ServersTabScreen(
           shape = RoundedCornerShape(16.dp),
           placeholder = {
             Text(
-              text = strings.searchServersHint,
+              text = if (isMecTab) "Search MEC server..." else strings.searchServersHint,
               style = MaterialTheme.typography.bodyMedium,
               color = colors.textSecondary,
               maxLines = 1,
@@ -176,96 +202,98 @@ fun ServersTabScreen(
         )
       }
 
-      item(key = "server_filter_chips", contentType = "filters") {
-        // Filter Chips Row (All Servers + Favorites + Country filters, NO Premium chip)
-        LazyRow(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          item(key = "filter_all_servers") {
-            val selected = !uiState.favoritesOnly && uiState.selectedCountry == null
-            Surface(
-              shape = RoundedCornerShape(50),
-              color = if (selected) primaryBlue else colors.cardSurface,
-              border = BorderStroke(1.dp, if (selected) primaryBlue else colors.borderSubtle),
-              modifier =
-                Modifier.heightIn(min = 38.dp)
-                  .clip(RoundedCornerShape(50))
-                  .clickable {
-                    onSetFavoritesOnly(false)
-                    onSelectCountryFilter(null)
-                  }
-                  .testTag("country_filter_all"),
-            ) {
-              Box(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                contentAlignment = Alignment.Center,
+      if (!isMecTab) {
+        item(key = "server_filter_chips", contentType = "filters") {
+          // Filter Chips Row (All Servers + Favorites + Country filters)
+          LazyRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            item(key = "filter_all_servers") {
+              val selected = !uiState.favoritesOnly && uiState.selectedCountry == null
+              Surface(
+                shape = RoundedCornerShape(50),
+                color = if (selected) primaryBlue else colors.cardSurface,
+                border = BorderStroke(1.dp, if (selected) primaryBlue else colors.borderSubtle),
+                modifier =
+                  Modifier.heightIn(min = 38.dp)
+                    .clip(RoundedCornerShape(50))
+                    .clickable {
+                      onSetFavoritesOnly(false)
+                      onSelectCountryFilter(null)
+                    }
+                    .testTag("country_filter_all"),
               ) {
-                Text(
-                  text = strings.allServersChip,
-                  style = MaterialTheme.typography.labelLarge,
-                  color = if (selected) PureWhite else colors.textPrimary,
-                )
+                Box(
+                  modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Text(
+                    text = strings.allServersChip,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) PureWhite else colors.textPrimary,
+                  )
+                }
               }
             }
-          }
 
-          item(key = "filter_favorites") {
-            val selected = uiState.favoritesOnly
-            Surface(
-              shape = RoundedCornerShape(50),
-              color = if (selected) primaryBlue else colors.cardSurface,
-              border = BorderStroke(1.dp, if (selected) primaryBlue else colors.borderSubtle),
-              modifier =
-                Modifier.heightIn(min = 38.dp)
-                  .clip(RoundedCornerShape(50))
-                  .clickable { onSetFavoritesOnly(!uiState.favoritesOnly) }
-                  .testTag("country_filter_favorites"),
-            ) {
-              Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            item(key = "filter_favorites") {
+              val selected = uiState.favoritesOnly
+              Surface(
+                shape = RoundedCornerShape(50),
+                color = if (selected) primaryBlue else colors.cardSurface,
+                border = BorderStroke(1.dp, if (selected) primaryBlue else colors.borderSubtle),
+                modifier =
+                  Modifier.heightIn(min = 38.dp)
+                    .clip(RoundedCornerShape(50))
+                    .clickable { onSetFavoritesOnly(!uiState.favoritesOnly) }
+                    .testTag("country_filter_favorites"),
               ) {
-                Icon(
-                  imageVector = if (selected) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                  contentDescription = null,
-                  tint = if (selected) PureWhite else colors.textPrimary,
-                  modifier = Modifier.size(16.dp),
-                )
-                Text(
-                  text = strings.favoritesChip,
-                  style = MaterialTheme.typography.labelLarge,
-                  color = if (selected) PureWhite else colors.textPrimary,
-                )
+                Row(
+                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Icon(
+                    imageVector = if (selected) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                    contentDescription = null,
+                    tint = if (selected) PureWhite else colors.textPrimary,
+                    modifier = Modifier.size(16.dp),
+                  )
+                  Text(
+                    text = strings.favoritesChip,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) PureWhite else colors.textPrimary,
+                  )
+                }
               }
             }
-          }
 
-          items(items = uiState.countryFilters, key = { it.countryName }) { option ->
-            val selected = uiState.selectedCountry == option.countryName
-            Surface(
-              shape = RoundedCornerShape(50),
-              color = if (selected) primaryBlue else colors.cardSurface,
-              border = BorderStroke(1.dp, if (selected) primaryBlue else colors.borderSubtle),
-              modifier =
-                Modifier.heightIn(min = 38.dp)
-                  .clip(RoundedCornerShape(50))
-                  .clickable { onSelectCountryFilter(option.countryName) }
-                  .testTag("country_filter_${option.countryName.lowercase().replace(' ', '_')}"),
-            ) {
-              Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+            items(items = uiState.countryFilters, key = { it.countryName }) { option ->
+              val selected = uiState.selectedCountry == option.countryName
+              Surface(
+                shape = RoundedCornerShape(50),
+                color = if (selected) primaryBlue else colors.cardSurface,
+                border = BorderStroke(1.dp, if (selected) primaryBlue else colors.borderSubtle),
+                modifier =
+                  Modifier.heightIn(min = 38.dp)
+                    .clip(RoundedCornerShape(50))
+                    .clickable { onSelectCountryFilter(option.countryName) }
+                    .testTag("country_filter_${option.countryName.lowercase().replace(' ', '_')}"),
               ) {
-                Text(text = option.flag, fontSize = 14.sp)
-                Text(
-                  text = option.countryName,
-                  style = MaterialTheme.typography.labelMedium,
-                  color = if (selected) PureWhite else colors.textPrimary,
-                  maxLines = 1,
-                )
+                Row(
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                  Text(text = option.flag, fontSize = 14.sp)
+                  Text(
+                    text = option.countryName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (selected) PureWhite else colors.textPrimary,
+                    maxLines = 1,
+                  )
+                }
               }
             }
           }
@@ -331,14 +359,14 @@ fun ServersTabScreen(
       }
 
       item(key = "available_locations_header", contentType = "section_header") {
-        // Available Locations Header + Sort Toggle
+        // Available Locations / MEC Servers Header + Sort Toggle
         Row(
           modifier = Modifier.fillMaxWidth(),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween,
         ) {
           Text(
-            text = strings.availableLocations,
+            text = if (isMecTab) strings.mecServersHeader else strings.availableLocations,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             color = colors.textPrimary,
           )
@@ -363,13 +391,20 @@ fun ServersTabScreen(
         }
       }
 
+      val categoryTotalCount = if (isMecTab) mecProfilesCount else allSimProfilesCount
+
       when {
-        uiState.profiles.isEmpty() && uiState.isSyncing -> {
+        isMecTab && mecProfilesCount == 0 && uiState.mecSubscriptionUrl.isBlank() && !uiState.isSyncing -> {
+          item(key = "mec_setup_card", contentType = "mec_setup") {
+            MecEndpointSetupCard(onSaveMecUrl = onSaveMecUrl)
+          }
+        }
+        categoryTotalCount == 0 && uiState.isSyncing -> {
           items(count = 5, key = { idx -> "skeleton_$idx" }, contentType = { "skeleton" }) {
             ServerSkeletonRow(animate = uiState.appSettings.animationsEnabled)
           }
         }
-        uiState.profiles.isEmpty() -> {
+        categoryTotalCount == 0 -> {
           item(key = "empty_state", contentType = "empty") {
             EmptyServersCard(onRetry = onSyncAndPingAll)
           }
@@ -428,6 +463,185 @@ fun ServersTabScreen(
 }
 
 @Composable
+private fun ServerCategoryTabs(
+  selectedCategory: ServerCategory,
+  allSimCount: Int,
+  mecCount: Int,
+  onSelectCategory: (ServerCategory) -> Unit,
+) {
+  val strings = AppLocaleStrings.current
+  val colors = HyperKhitTheme.colors
+  val primaryBlue = MaterialTheme.colorScheme.primary
+
+  Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = colors.cardSurface,
+    border = BorderStroke(1.dp, colors.borderSubtle),
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(4.dp),
+      horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      CategorySegmentPill(
+        modifier = Modifier.weight(1f),
+        selected = selectedCategory == ServerCategory.ALL_SIM_WIFI,
+        icon = Icons.Rounded.SimCard,
+        label = strings.categoryAllSimWifi,
+        count = allSimCount,
+        selectedBg = primaryBlue,
+        testTag = "category_tab_all_sim_wifi",
+        onClick = { onSelectCategory(ServerCategory.ALL_SIM_WIFI) },
+      )
+      CategorySegmentPill(
+        modifier = Modifier.weight(1f),
+        selected = selectedCategory == ServerCategory.MEC,
+        icon = Icons.Rounded.CellTower,
+        label = strings.categoryMec,
+        count = mecCount,
+        selectedBg = primaryBlue,
+        testTag = "category_tab_mec",
+        onClick = { onSelectCategory(ServerCategory.MEC) },
+      )
+    }
+  }
+}
+
+@Composable
+private fun CategorySegmentPill(
+  modifier: Modifier = Modifier,
+  selected: Boolean,
+  icon: androidx.compose.ui.graphics.vector.ImageVector,
+  label: String,
+  count: Int,
+  selectedBg: Color,
+  testTag: String,
+  onClick: () -> Unit,
+) {
+  val colors = HyperKhitTheme.colors
+  Surface(
+    shape = RoundedCornerShape(12.dp),
+    color = if (selected) selectedBg else Color.Transparent,
+    modifier =
+      modifier
+        .heightIn(min = 44.dp)
+        .clip(RoundedCornerShape(12.dp))
+        .clickable(onClick = onClick)
+        .testTag(testTag),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.Center,
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = if (selected) PureWhite else colors.textSecondary,
+        modifier = Modifier.size(17.dp),
+      )
+      Spacer(modifier = Modifier.width(6.dp))
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+        color = if (selected) PureWhite else colors.textPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      if (count > 0) {
+        Spacer(modifier = Modifier.width(5.dp))
+        Surface(
+          shape = RoundedCornerShape(50),
+          color = if (selected) PureWhite.copy(alpha = 0.22f) else colors.softAccentBg,
+        ) {
+          Text(
+            text = "$count",
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            color = if (selected) PureWhite else selectedBg,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun MecEndpointSetupCard(onSaveMecUrl: (String) -> Unit) {
+  val colors = HyperKhitTheme.colors
+  val primaryBlue = MaterialTheme.colorScheme.primary
+  var urlInput by remember { mutableStateOf("") }
+
+  Card(
+    modifier = Modifier.fillMaxWidth().testTag("mec_setup_card"),
+    shape = RoundedCornerShape(20.dp),
+    colors = CardDefaults.cardColors(containerColor = colors.cardSurface),
+    border = BorderStroke(1.dp, colors.borderSubtle),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(18.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Box(
+        modifier = Modifier.size(48.dp).clip(CircleShape).background(colors.softAccentBg),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.CellTower,
+          contentDescription = null,
+          tint = primaryBlue,
+          modifier = Modifier.size(24.dp),
+        )
+      }
+      Text(
+        text = "MEC JS Server Link",
+        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+        color = colors.textPrimary,
+      )
+      Text(
+        text = "Enter your MEC server JS/JSON URL to load Server 1, Server 2 nodes with SSH HTTP Payload.",
+        style = MaterialTheme.typography.bodySmall,
+        color = colors.textSecondary,
+        textAlign = TextAlign.Center,
+      )
+      OutlinedTextField(
+        value = urlInput,
+        onValueChange = { urlInput = it },
+        modifier = Modifier.fillMaxWidth().testTag("mec_url_input"),
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+        placeholder = { Text("https://.../mec.js", color = colors.textSecondary) },
+        leadingIcon = {
+          Icon(
+            imageVector = Icons.Rounded.Link,
+            contentDescription = null,
+            tint = primaryBlue,
+          )
+        },
+        colors =
+          OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = primaryBlue,
+            unfocusedBorderColor = colors.borderSubtle,
+          ),
+      )
+      Button(
+        onClick = {
+          if (urlInput.isNotBlank()) {
+            onSaveMecUrl(urlInput.trim())
+          }
+        },
+        enabled = urlInput.isNotBlank(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("save_mec_url_button"),
+        shape = RoundedCornerShape(14.dp),
+      ) {
+        Text("Sync MEC Servers")
+      }
+    }
+  }
+}
+
+@Composable
 private fun ServerLocationCardRow(
   profile: VpnProfile,
   pingStatus: PingStatus,
@@ -479,7 +693,25 @@ private fun ServerLocationCardRow(
             ),
         contentAlignment = Alignment.Center,
       ) {
-        Text(text = profile.locationFlag, fontSize = 22.sp)
+        if (profile.isMec) {
+          val numberBadge = profile.name.removePrefix("Server").trim()
+          if (numberBadge.isNotEmpty() && numberBadge.all { it.isDigit() }) {
+            Text(
+              text = numberBadge,
+              style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+              color = if (isActiveTunnel) colors.connected else primaryBlue,
+            )
+          } else {
+            Icon(
+              imageVector = Icons.Rounded.CellTower,
+              contentDescription = "MEC",
+              tint = if (isActiveTunnel) colors.connected else primaryBlue,
+              modifier = Modifier.size(20.dp),
+            )
+          }
+        } else {
+          Text(text = profile.locationFlag, fontSize = 22.sp)
+        }
       }
 
       Column(
@@ -512,13 +744,15 @@ private fun ServerLocationCardRow(
             }
           }
         }
-        Text(
-          text = profile.countryName,
-          style = MaterialTheme.typography.bodySmall,
-          color = colors.textSecondary,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
+        if (!profile.isMec) {
+          Text(
+            text = profile.countryName,
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
       }
 
       // Ping ms text + Signal strength bars (tappable to re-ping)

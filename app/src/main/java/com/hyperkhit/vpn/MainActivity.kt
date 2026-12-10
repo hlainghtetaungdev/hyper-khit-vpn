@@ -119,6 +119,8 @@ class MainActivity : ComponentActivity() {
           },
           onSyncAndPingAll = { viewModel.autoUpdateSubscription(showFeedback = true) },
           onAutoSelectFastest = { viewModel.autoSelectFastestServer() },
+          onSelectServerCategory = { category -> viewModel.onSelectServerCategory(category) },
+          onSaveMecUrl = { url -> viewModel.setMecSubscriptionUrl(url) },
           onRefreshIpCheck = { viewModel.refreshIpCheck() },
           onSelectServer = { profile -> viewModel.selectProfile(profile) },
           onPingSingleServer = { profile -> viewModel.pingSingleServer(profile) },

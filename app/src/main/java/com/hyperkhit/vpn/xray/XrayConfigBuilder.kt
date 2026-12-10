@@ -14,6 +14,7 @@ object XrayConfigBuilder {
   fun buildConfigJson(
     profile: VpnProfile,
     dnsServers: List<String> = DEFAULT_DNS_SERVERS,
+    localSocksPort: Int = 10809,
   ): String {
     val root = JsonObject()
     val sanitizedDns = sanitizeDnsServers(dnsServers)
@@ -37,11 +38,15 @@ object XrayConfigBuilder {
       },
     )
 
-    // DNS
+    // DNS (for SSH TCP-only tunnel, force Xray DNS over TCP so it routes cleanly via SSH)
     val dnsObj =
       JsonObject().apply {
         val servers = JsonArray().apply {
-          sanitizedDns.forEach { add(it) }
+          if (profile.protocol == VpnProtocol.SSH) {
+            sanitizedDns.forEach { add("tcp://$it") }
+          } else {
+            sanitizedDns.forEach { add(it) }
+          }
         }
         add("servers", servers)
       }
@@ -55,7 +60,7 @@ object XrayConfigBuilder {
 
     // Outbounds: primary proxy outbound + direct + blackhole
     val outbounds = JsonArray()
-    outbounds.add(buildProxyOutbound(profile))
+    outbounds.add(buildProxyOutbound(profile, localSocksPort))
     outbounds.add(
       JsonObject().apply {
         addProperty("tag", "direct")
@@ -151,11 +156,25 @@ object XrayConfigBuilder {
     }
   }
 
-  private fun buildProxyOutbound(profile: VpnProfile): JsonObject {
+  private fun buildProxyOutbound(profile: VpnProfile, localSocksPort: Int): JsonObject {
     val outbound = JsonObject()
     outbound.addProperty("tag", "proxy")
 
     when (profile.protocol) {
+      VpnProtocol.SSH -> {
+        outbound.addProperty("protocol", "socks")
+        val server =
+          JsonObject().apply {
+            addProperty("address", "127.0.0.1")
+            addProperty("port", localSocksPort)
+          }
+        outbound.add(
+          "settings",
+          JsonObject().apply { add("servers", JsonArray().apply { add(server) }) },
+        )
+        return outbound
+      }
+
       VpnProtocol.VMESS -> {
         outbound.addProperty("protocol", "vmess")
         val user =

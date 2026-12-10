@@ -19,6 +19,7 @@ import com.hyperkhit.vpn.model.DnsPreset
 import com.hyperkhit.vpn.model.InstalledAppInfo
 import com.hyperkhit.vpn.model.PingHistorySample
 import com.hyperkhit.vpn.model.PingStatus
+import com.hyperkhit.vpn.model.ServerCategory
 import com.hyperkhit.vpn.model.ThemeMode
 import com.hyperkhit.vpn.model.TrafficSample
 import com.hyperkhit.vpn.model.VpnProfile
@@ -67,6 +68,7 @@ data class MainUiState(
   val profiles: List<VpnProfile> = emptyList(),
   val visibleProfiles: List<VpnProfile> = emptyList(),
   val countryFilters: List<CountryFilterOption> = emptyList(),
+  val selectedCategory: ServerCategory = ServerCategory.ALL_SIM_WIFI,
   val favoriteIds: Set<String> = emptySet(),
   val favoritesOnly: Boolean = false,
   val searchQuery: String = "",
@@ -77,6 +79,7 @@ data class MainUiState(
   val activeProfileId: String? = null,
   val connectedSinceMillis: Long? = null,
   val subscriptionUrl: String = SubscriptionRepository.DEFAULT_SUBSCRIPTION_URL,
+  val mecSubscriptionUrl: String = SubscriptionRepository.DEFAULT_MEC_SUBSCRIPTION_URL,
   val isSyncing: Boolean = false,
   val isPinging: Boolean = false,
   val isFindingFastest: Boolean = false,
@@ -89,6 +92,7 @@ data class MainUiState(
 
 private data class SyncAndPingState(
   val subscriptionUrl: String = SubscriptionRepository.DEFAULT_SUBSCRIPTION_URL,
+  val mecSubscriptionUrl: String = SubscriptionRepository.DEFAULT_MEC_SUBSCRIPTION_URL,
   val isSyncing: Boolean = false,
   val isPinging: Boolean = false,
   val isFindingFastest: Boolean = false,
@@ -97,6 +101,7 @@ private data class SyncAndPingState(
 )
 
 private data class FilterAndSortState(
+  val selectedCategory: ServerCategory = ServerCategory.ALL_SIM_WIFI,
   val searchQuery: String = "",
   val selectedCountry: String? = null,
   val favoritesOnly: Boolean = false,
@@ -141,6 +146,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
   private val _pingMap = MutableStateFlow<Map<String, PingStatus>>(emptyMap())
   private val _ipCheckState = MutableStateFlow<IpCheckState>(IpCheckState.Idle)
 
+  private val _selectedCategory = MutableStateFlow(ServerCategory.ALL_SIM_WIFI)
   private val _searchQuery = MutableStateFlow("")
   private val _selectedCountry = MutableStateFlow<String?>(null)
   private val _favoritesOnly = MutableStateFlow(false)
@@ -156,6 +162,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
   private val syncPingStateFlow =
     combine(
         storage.subscriptionUrlFlow,
+        storage.mecSubscriptionUrlFlow,
         _isSyncing,
         _isPinging,
         _isFindingFastest,
@@ -165,23 +172,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         @Suppress("UNCHECKED_CAST")
         SyncAndPingState(
           subscriptionUrl = values[0] as String,
-          isSyncing = values[1] as Boolean,
-          isPinging = values[2] as Boolean,
-          isFindingFastest = values[3] as Boolean,
-          pingMap = values[4] as Map<String, PingStatus>,
-          pingHistoryMap = values[5] as Map<String, List<PingHistorySample>>,
+          mecSubscriptionUrl = values[1] as String,
+          isSyncing = values[2] as Boolean,
+          isPinging = values[3] as Boolean,
+          isFindingFastest = values[4] as Boolean,
+          pingMap = values[5] as Map<String, PingStatus>,
+          pingHistoryMap = values[6] as Map<String, List<PingHistorySample>>,
         )
       }
       .distinctUntilChanged()
 
   private val filterSortStateFlow =
     combine(
+        _selectedCategory,
         _searchQuery,
         _selectedCountry,
         _favoritesOnly,
         _sortByFastestPing,
-      ) { query, country, favOnly, sortFastest ->
+      ) { category, query, country, favOnly, sortFastest ->
         FilterAndSortState(
+          selectedCategory = category,
           searchQuery = query,
           selectedCountry = country,
           favoritesOnly = favOnly,
@@ -237,13 +247,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val filterSort = values[4] as FilterAndSortState
         val prefs = values[5] as PreferencesBundle
 
-        val countryFilters = buildCountryFilters(profiles)
+        val allSimProfiles = profiles.filter { it.safeCategory == ServerCategory.ALL_SIM_WIFI }
+        val countryFilters = buildCountryFilters(allSimProfiles)
         val effectiveCountry =
-          filterSort.selectedCountry?.takeIf { c -> countryFilters.any { it.countryName == c } }
+          if (filterSort.selectedCategory == ServerCategory.MEC) {
+            null
+          } else {
+            filterSort.selectedCountry?.takeIf { c -> countryFilters.any { it.countryName == c } }
+          }
 
         val visibleProfiles =
           computeVisibleProfiles(
             profiles = profiles,
+            selectedCategory = filterSort.selectedCategory,
             searchQuery = filterSort.searchQuery,
             selectedCountry = effectiveCountry,
             favoritesOnly = filterSort.favoritesOnly,
@@ -257,6 +273,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
           profiles = profiles,
           visibleProfiles = visibleProfiles,
           countryFilters = countryFilters,
+          selectedCategory = filterSort.selectedCategory,
           favoriteIds = prefs.favoriteIds,
           favoritesOnly = filterSort.favoritesOnly,
           searchQuery = filterSort.searchQuery,
@@ -267,6 +284,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
           activeProfileId = tunnel.activeProfileId,
           connectedSinceMillis = tunnel.connectedSinceMillis,
           subscriptionUrl = syncPing.subscriptionUrl,
+          mecSubscriptionUrl = syncPing.mecSubscriptionUrl,
           isSyncing = syncPing.isSyncing,
           isPinging = syncPing.isPinging,
           isFindingFastest = syncPing.isFindingFastest,
@@ -360,27 +378,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       viewModelScope.launch(Dispatchers.IO) {
         _isSyncing.value = true
         val url = storage.subscriptionUrlFlow.first()
-        val result = SubscriptionRepository.fetchProfiles(url)
-        result.fold(
-          onSuccess = { fetched ->
-            val merged = storage.replaceSubscriptionProfiles(fetched)
-            _isSyncing.value = false
-            if (showFeedback) {
-              _snackbarMessages.tryEmit("Updated ${fetched.size} servers.")
-            }
-            pingProfilesTcp(merged)
-          },
-          onFailure = { error ->
-            _isSyncing.value = false
-            val existing = storage.getProfilesSnapshot()
-            if (showFeedback || existing.isEmpty()) {
-              _snackbarMessages.tryEmit(error.message ?: "Failed to update servers.")
-            }
-            if (existing.isNotEmpty()) {
-              pingProfilesTcp(existing)
-            }
-          },
-        )
+        val mecUrl = storage.mecSubscriptionUrlFlow.first()
+
+        val allSimDeferred = async { SubscriptionRepository.fetchProfiles(url) }
+        val mecDeferred =
+          if (mecUrl.isNotBlank()) async { SubscriptionRepository.fetchMecProfiles(mecUrl) }
+          else null
+
+        val allSimResult = allSimDeferred.await()
+        val mecResult = mecDeferred?.await()
+
+        var combined = storage.getProfilesSnapshot()
+        var totalUpdated = 0
+
+        allSimResult.onSuccess { fetched ->
+          combined = storage.replaceCategoryProfiles(ServerCategory.ALL_SIM_WIFI, fetched)
+          totalUpdated += fetched.size
+        }
+        mecResult?.onSuccess { fetchedMec ->
+          combined = storage.replaceCategoryProfiles(ServerCategory.MEC, fetchedMec)
+          totalUpdated += fetchedMec.size
+        }
+
+        _isSyncing.value = false
+
+        val allSimErr = allSimResult.exceptionOrNull()
+        val mecErr = mecResult?.exceptionOrNull()
+
+        if (showFeedback) {
+          when {
+            totalUpdated > 0 -> _snackbarMessages.tryEmit("Updated $totalUpdated servers.")
+            mecErr != null -> _snackbarMessages.tryEmit(mecErr.message ?: "Failed to update MEC servers.")
+            allSimErr != null -> _snackbarMessages.tryEmit(allSimErr.message ?: "Failed to update servers.")
+          }
+        } else if (combined.isEmpty()) {
+          val msg = allSimErr?.message ?: mecErr?.message
+          if (!msg.isNullOrBlank()) {
+            _snackbarMessages.tryEmit(msg)
+          }
+        }
+
+        if (combined.isNotEmpty()) {
+          pingProfilesTcp(combined)
+        }
       }
   }
 
@@ -462,7 +502,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return@launch
           }
 
-          val bestProfile = findFastestTcpProfile(profiles, forceRefresh = false)
+          val activeCategory = _selectedCategory.value
+          val candidates =
+            profiles.filter { it.safeCategory == activeCategory }.ifEmpty { profiles }
+          val bestProfile = findFastestTcpProfile(candidates, forceRefresh = false)
           storage.selectProfile(bestProfile.id)
           _isFindingFastest.value = false
           HyperKhitVpnService.start(getApplication(), bestProfile)
@@ -481,8 +524,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _snackbarMessages.tryEmit("No servers available.")
         return@launch
       }
+      val activeCategory = _selectedCategory.value
+      val candidates =
+        profiles.filter { it.safeCategory == activeCategory }.ifEmpty { profiles }
       _isFindingFastest.value = true
-      val bestProfile = findFastestTcpProfile(profiles, forceRefresh = true)
+      val bestProfile = findFastestTcpProfile(candidates, forceRefresh = true)
       _isFindingFastest.value = false
 
       storage.selectProfile(bestProfile.id)
@@ -493,9 +539,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       val pingText =
         (_pingMap.value[bestProfile.id] as? PingStatus.Success)?.let { " (${it.latencyMs} ms)" }
           .orEmpty()
-      _snackbarMessages.tryEmit(
-        "Auto-selected fastest: ${bestProfile.locationFlag} ${bestProfile.name}$pingText"
-      )
+      val label =
+        if (bestProfile.isMec) "MEC ${bestProfile.name}$pingText"
+        else "${bestProfile.locationFlag} ${bestProfile.name}$pingText"
+      _snackbarMessages.tryEmit("Auto-selected fastest: $label")
     }
   }
 
@@ -636,6 +683,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         storage.appendPingHistoryBatch(historyBatch)
         _isPinging.value = false
       }
+  }
+
+  fun onSelectServerCategory(category: ServerCategory) {
+    _selectedCategory.value = category
+    if (category == ServerCategory.MEC) {
+      _selectedCountry.value = null
+    }
+  }
+
+  fun setMecSubscriptionUrl(url: String) {
+    viewModelScope.launch(Dispatchers.IO) {
+      storage.setMecSubscriptionUrl(url)
+      autoUpdateSubscription(showFeedback = true)
+    }
   }
 
   fun onSearchQueryChange(query: String) {
@@ -893,6 +954,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun computeVisibleProfiles(
       profiles: List<VpnProfile>,
+      selectedCategory: ServerCategory = ServerCategory.ALL_SIM_WIFI,
       searchQuery: String,
       selectedCountry: String?,
       favoritesOnly: Boolean = false,
@@ -903,14 +965,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       val trimmedQuery = searchQuery.trim().lowercase(Locale.ROOT)
       val filtered =
         profiles.filter { profile ->
+          val matchesCategory = profile.safeCategory == selectedCategory
           val matchesFavorite = !favoritesOnly || profile.id in favoriteIds
           val matchesCountry =
-            selectedCountry == null || profile.countryName == selectedCountry
+            selectedCategory == ServerCategory.MEC ||
+              selectedCountry == null ||
+              profile.countryName == selectedCountry
           val matchesQuery =
             trimmedQuery.isEmpty() ||
               profile.name.lowercase(Locale.ROOT).contains(trimmedQuery) ||
-              profile.countryName.lowercase(Locale.ROOT).contains(trimmedQuery)
-          matchesFavorite && matchesCountry && matchesQuery
+              (selectedCategory != ServerCategory.MEC &&
+                profile.countryName.lowercase(Locale.ROOT).contains(trimmedQuery))
+          matchesCategory && matchesFavorite && matchesCountry && matchesQuery
         }
 
       if (!sortByFastestPing) return filtered

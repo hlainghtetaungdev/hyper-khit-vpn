@@ -16,6 +16,8 @@ import kotlinx.coroutines.withContext
 object SubscriptionRepository {
 
   const val DEFAULT_SUBSCRIPTION_URL = "https://api.hlainghtetaung.com/vpn-key/api.php"
+  const val DEFAULT_MEC_SUBSCRIPTION_URL =
+    "https://raw.githubusercontent.com/hlainghtetaungdev/mec/refs/heads/main/ssh.js"
 
   suspend fun fetchProfiles(
     subscriptionUrl: String = DEFAULT_SUBSCRIPTION_URL
@@ -28,6 +30,24 @@ object SubscriptionRepository {
           throw IllegalStateException(
             "No valid VMess, VLESS, Trojan, or Shadowsocks keys found in subscription."
           )
+        }
+        profiles
+      }
+    }
+
+  suspend fun fetchMecProfiles(
+    mecUrl: String = DEFAULT_MEC_SUBSCRIPTION_URL
+  ): Result<List<VpnProfile>> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val trimmed = mecUrl.trim()
+        if (trimmed.isEmpty()) {
+          throw IllegalStateException("MEC server link is not configured.")
+        }
+        val rawBody = downloadTextWithRedirects(trimmed)
+        val profiles = com.hyperkhit.vpn.parser.MecServerParser.parseMecContent(rawBody)
+        if (profiles.isEmpty()) {
+          throw IllegalStateException("No valid MEC SSH servers found in response.")
         }
         profiles
       }

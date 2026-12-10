@@ -16,6 +16,7 @@ import com.hyperkhit.vpn.model.AppSettings
 import com.hyperkhit.vpn.model.DataUsageStats
 import com.hyperkhit.vpn.model.DnsPreset
 import com.hyperkhit.vpn.model.PingHistorySample
+import com.hyperkhit.vpn.model.ServerCategory
 import com.hyperkhit.vpn.model.ThemeMode
 import com.hyperkhit.vpn.model.VpnProfile
 import com.hyperkhit.vpn.network.SubscriptionRepository
@@ -40,6 +41,7 @@ class ProfileStorage(private val context: Context) {
   private val profilesKey = stringPreferencesKey("saved_profiles_json")
   private val selectedIdKey = stringPreferencesKey("selected_profile_id")
   private val subscriptionUrlKey = stringPreferencesKey("subscription_url")
+  private val mecSubscriptionUrlKey = stringPreferencesKey("mec_subscription_url")
   private val promoDismissedDateKey = stringPreferencesKey("promo_shop_dismissed_date_v2")
   private val favoriteIdsKey = stringSetPreferencesKey("favorite_profile_ids")
   private val pingHistoryJsonKey = stringPreferencesKey("ping_history_json")
@@ -81,6 +83,14 @@ class ProfileStorage(private val context: Context) {
       .map { prefs ->
         prefs[subscriptionUrlKey]?.takeIf { it.isNotBlank() }
           ?: SubscriptionRepository.DEFAULT_SUBSCRIPTION_URL
+      }
+      .distinctUntilChanged()
+
+  val mecSubscriptionUrlFlow: Flow<String> =
+    context.profileDataStore.data
+      .map { prefs ->
+        prefs[mecSubscriptionUrlKey]?.takeIf { it.isNotBlank() }
+          ?: SubscriptionRepository.DEFAULT_MEC_SUBSCRIPTION_URL
       }
       .distinctUntilChanged()
 
@@ -139,26 +149,42 @@ class ProfileStorage(private val context: Context) {
       .distinctUntilChanged()
 
   suspend fun replaceSubscriptionProfiles(fetchedProfiles: List<VpnProfile>): List<VpnProfile> =
+    replaceCategoryProfiles(ServerCategory.ALL_SIM_WIFI, fetchedProfiles)
+
+  suspend fun replaceCategoryProfiles(
+    category: ServerCategory,
+    fetchedProfiles: List<VpnProfile>,
+  ): List<VpnProfile> =
     withContext(Dispatchers.IO) {
-      var refreshedResult: List<VpnProfile> = emptyList()
+      var combinedResult: List<VpnProfile> = emptyList()
       context.profileDataStore.edit { prefs ->
         val current = decodeProfiles(prefs[profilesKey])
+        val otherCategoryProfiles = current.filter { it.safeCategory != category }
         val existingByRawLink =
-          current.filter { it.rawLink.isNotBlank() }.associateBy { it.rawLink }
+          current
+            .filter { it.safeCategory == category && it.rawLink.isNotBlank() }
+            .associateBy { it.rawLink }
 
-        refreshedResult =
+        val updatedCategoryProfiles =
           fetchedProfiles.map { incoming ->
             val existing = existingByRawLink[incoming.rawLink]
             if (existing != null) {
-              incoming.copy(id = existing.id, isFromSubscription = true)
+              incoming.copy(id = existing.id, isFromSubscription = true, category = category)
             } else {
-              incoming.copy(isFromSubscription = true)
+              incoming.copy(isFromSubscription = true, category = category)
             }
           }
 
-        prefs[profilesKey] = gson.toJson(refreshedResult, profileListType)
+        combinedResult =
+          if (category == ServerCategory.ALL_SIM_WIFI) {
+            updatedCategoryProfiles + otherCategoryProfiles
+          } else {
+            otherCategoryProfiles + updatedCategoryProfiles
+          }
 
-        val validIds = refreshedResult.mapTo(HashSet(refreshedResult.size)) { it.id }
+        prefs[profilesKey] = gson.toJson(combinedResult, profileListType)
+
+        val validIds = combinedResult.mapTo(HashSet(combinedResult.size)) { it.id }
         val currentFavs = prefs[favoriteIdsKey] ?: emptySet()
         val prunedFavs = currentFavs.filterTo(HashSet()) { it in validIds }
         if (prunedFavs.size != currentFavs.size) {
@@ -168,7 +194,7 @@ class ProfileStorage(private val context: Context) {
         val currentSelectedId = prefs[selectedIdKey]
         val selectionStillExists = currentSelectedId != null && currentSelectedId in validIds
         if (!selectionStillExists) {
-          val firstId = refreshedResult.firstOrNull()?.id
+          val firstId = combinedResult.firstOrNull()?.id
           if (firstId != null) {
             prefs[selectedIdKey] = firstId
           } else {
@@ -176,7 +202,19 @@ class ProfileStorage(private val context: Context) {
           }
         }
       }
-      refreshedResult
+      combinedResult
+    }
+
+  suspend fun setMecSubscriptionUrl(url: String) =
+    withContext(Dispatchers.IO) {
+      context.profileDataStore.edit { prefs ->
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) {
+          prefs.remove(mecSubscriptionUrlKey)
+        } else {
+          prefs[mecSubscriptionUrlKey] = trimmed
+        }
+      }
     }
 
   suspend fun selectProfile(profileId: String) =
@@ -338,9 +376,19 @@ class ProfileStorage(private val context: Context) {
   suspend fun getProfilesSnapshot(): List<VpnProfile> =
     withContext(Dispatchers.IO) { profilesFlow.first() }
 
+  @Suppress("USELESS_ELVIS")
   private fun decodeProfiles(json: String?): List<VpnProfile> {
     if (json.isNullOrBlank()) return emptyList()
-    return runCatching { gson.fromJson<List<VpnProfile>>(json, profileListType) ?: emptyList() }
+    return runCatching {
+        val list = gson.fromJson<List<VpnProfile>>(json, profileListType) ?: emptyList()
+        list.map { item ->
+          item.copy(
+            category = item.category ?: ServerCategory.ALL_SIM_WIFI,
+            password = item.password ?: "",
+            payload = item.payload ?: "",
+          )
+        }
+      }
       .getOrDefault(emptyList())
   }
 

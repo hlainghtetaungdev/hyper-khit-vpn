@@ -24,6 +24,8 @@ import com.hyperkhit.vpn.R
 import com.hyperkhit.vpn.data.ProfileStorage
 import com.hyperkhit.vpn.model.ConnectionState
 import com.hyperkhit.vpn.model.VpnProfile
+import com.hyperkhit.vpn.model.VpnProtocol
+import com.hyperkhit.vpn.ssh.SshTunnelManager
 import com.hyperkhit.vpn.util.TrafficFormatter
 import com.hyperkhit.vpn.xray.XrayConfigBuilder
 import java.util.concurrent.atomic.AtomicBoolean
@@ -113,6 +115,7 @@ class HyperKhitVpnService : VpnService() {
   @Volatile private var coreController: CoreController? = null
   @Volatile private var activeProfile: VpnProfile? = null
   @Volatile private var activeDnsServers: List<String> = XrayConfigBuilder.DEFAULT_DNS_SERVERS
+  private val sshTunnelManager = SshTunnelManager()
 
   private var connectJob: Job? = null
   private var statsJob: Job? = null
@@ -217,6 +220,13 @@ class HyperKhitVpnService : VpnService() {
           activeDnsServers = dnsServers
           VpnStateHolder.setConnecting(profile, dnsServers)
 
+          val localSocksPort =
+            if (profile.protocol == VpnProtocol.SSH) {
+              sshTunnelManager.start(profile) { socket -> protect(socket) }
+            } else {
+              10809
+            }
+
           val tunPfd = establishTunInterface(profile, dnsServers, settings)
           vpnInterface = tunPfd
           val tunFd = tunPfd.fd
@@ -248,7 +258,12 @@ class HyperKhitVpnService : VpnService() {
             )
           coreController = controller
 
-          val xrayConfigJson = XrayConfigBuilder.buildConfigJson(profile, dnsServers)
+          val xrayConfigJson =
+            XrayConfigBuilder.buildConfigJson(
+              profile = profile,
+              dnsServers = dnsServers,
+              localSocksPort = localSocksPort,
+            )
           controller.startLoop(xrayConfigJson, tunFd)
 
           if (controller.isRunning) {
@@ -462,6 +477,7 @@ class HyperKhitVpnService : VpnService() {
   private fun stopCoreAndCloseTun() {
     statsJob?.cancel()
     statsJob = null
+    runCatching { sshTunnelManager.stop() }
     try {
       coreController?.let { controller ->
         if (controller.isRunning) {

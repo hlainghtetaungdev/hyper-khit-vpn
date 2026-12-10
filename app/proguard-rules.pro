@@ -17,5 +17,11 @@
     @com.google.gson.annotations.SerializedName <fields>;
 }
 
+# Keep JSch SSH client (mwiede/jsch) for MEC SSH+Payload tunneling
+-keep class com.jcraft.jsch.** { *; }
+-dontwarn com.jcraft.jsch.**
+-dontwarn org.ietf.jgss.**
+-dontwarn java.lang.management.**
+
 # Preserve line numbers for readable stack traces
 -keepattributes SourceFile,LineNumberTable

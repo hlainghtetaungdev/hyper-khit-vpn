@@ -9,6 +9,12 @@ enum class VpnProtocol(val displayName: String) {
   VLESS("VLESS"),
   TROJAN("Trojan"),
   SHADOWSOCKS("Shadowsocks"),
+  SSH("SSH"),
+}
+
+enum class ServerCategory(val label: String) {
+  ALL_SIM_WIFI("All SIM & WiFi"),
+  MEC("MEC"),
 }
 
 enum class ConnectionState {
@@ -54,18 +60,33 @@ data class VpnProfile(
   val rawLink: String = "",
   val importedAtMillis: Long = System.currentTimeMillis(),
   val isFromSubscription: Boolean = false,
+  val category: ServerCategory = ServerCategory.ALL_SIM_WIFI,
+  val password: String = "",
+  val payload: String = "",
 ) {
+  @Suppress("USELESS_ELVIS")
+  val safeCategory: ServerCategory
+    get() = category ?: ServerCategory.ALL_SIM_WIFI
+
+  val isMec: Boolean
+    get() = safeCategory == ServerCategory.MEC
+
   val endpointSummary: String
     get() = "$address:$port"
 
   val locationFlag: String
-    get() = LocationFlagResolver.resolveLocation(name = name, address = address).flag
+    get() =
+      if (isMec) "📡"
+      else LocationFlagResolver.resolveLocation(name = name, address = address).flag
 
   val countryName: String
-    get() = LocationFlagResolver.resolveLocation(name = name, address = address).countryName
+    get() =
+      if (isMec) "MEC"
+      else LocationFlagResolver.resolveLocation(name = name, address = address).countryName
 
   val transportBadge: String
     get() {
+      if (protocol == VpnProtocol.SSH) return "SSH • HTTP Payload"
       val net = network.uppercase()
       val tls =
         when (transportSecurity.lowercase()) {

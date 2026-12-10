@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CellTower
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -443,7 +444,16 @@ private fun SelectedServerCompactCard(
             .background(if (isConnected) colors.connectedSoft else colors.softAccentBg),
         contentAlignment = Alignment.Center,
       ) {
-        Text(text = profile?.locationFlag ?: "🌐", fontSize = 23.sp)
+        if (profile?.isMec == true) {
+          Icon(
+            imageVector = Icons.Rounded.CellTower,
+            contentDescription = "MEC",
+            tint = if (isConnected) colors.connected else primaryBlue,
+            modifier = Modifier.size(22.dp),
+          )
+        } else {
+          Text(text = profile?.locationFlag ?: "🌐", fontSize = 23.sp)
+        }
       }
 
       Column(
@@ -451,7 +461,7 @@ private fun SelectedServerCompactCard(
         verticalArrangement = Arrangement.spacedBy(2.dp),
       ) {
         Text(
-          text = label,
+          text = if (profile?.isMec == true) "$label • MEC" else label,
           style = MaterialTheme.typography.bodySmall,
           color = colors.textSecondary,
         )

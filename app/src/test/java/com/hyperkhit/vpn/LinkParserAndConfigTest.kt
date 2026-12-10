@@ -5,10 +5,13 @@ import com.hyperkhit.vpn.model.AppSettings
 import com.hyperkhit.vpn.model.DiagnosticCheckItem
 import com.hyperkhit.vpn.model.DiagnosticStatus
 import com.hyperkhit.vpn.model.PingStatus
+import com.hyperkhit.vpn.model.ServerCategory
 import com.hyperkhit.vpn.model.VpnProtocol
 import com.hyperkhit.vpn.network.DiagnosticsRepository
 import com.hyperkhit.vpn.network.SubscriptionRepository
 import com.hyperkhit.vpn.parser.LinkParser
+import com.hyperkhit.vpn.parser.MecServerParser
+import com.hyperkhit.vpn.ssh.PayloadFormatter
 import com.hyperkhit.vpn.ui.MainViewModel
 import com.hyperkhit.vpn.util.LocationFlagResolver
 import com.hyperkhit.vpn.util.TrafficFormatter
@@ -330,5 +333,172 @@ class LinkParserAndConfigTest {
       )
     val summary = DiagnosticsRepository.buildSanitizedSummary(1_700_000_000_000L, items)
     assertTrue(summary.contains("[PASS] VPN Permission [15ms]: System VPN profile authorized"))
+  }
+
+  @Test
+  fun `mec parser parses single object and js array with sequential server names`() {
+    val singleJson =
+      """
+      {
+        "host": "hxi.knlvpn.com",
+        "port": 80,
+        "username": "kkuu",
+        "password": "3333",
+        "protocol": "ssh",
+        "payload": "PUT [host_port] [protocol][crlf]Host: www.mectel.com.mm[crlf][crlf]"
+      }
+      """
+        .trimIndent()
+
+    val singleParsed = MecServerParser.parseMecContent(singleJson)
+    assertEquals(1, singleParsed.size)
+    val s1 = singleParsed[0]
+    assertEquals("Server 1", s1.name)
+    assertEquals(VpnProtocol.SSH, s1.protocol)
+    assertEquals(ServerCategory.MEC, s1.category)
+    assertEquals("hxi.knlvpn.com", s1.address)
+    assertEquals(80, s1.port)
+    assertEquals("kkuu", s1.userId)
+    assertEquals("3333", s1.password)
+    assertEquals("PUT [host_port] [protocol][crlf]Host: www.mectel.com.mm[crlf][crlf]", s1.payload)
+
+    val jsPayload =
+      """
+      // MEC SSH nodes config
+      const servers = [
+        {
+          "host": "hxi.knlvpn.com",
+          "port": 80,
+          "username": "kkuu",
+          "password": "3333",
+          "protocol": "ssh",
+          "payload": "PUT [host_port] [protocol][crlf]Host: www.mectel.com.mm[crlf][crlf]"
+        },
+        {
+          "host": "hx2.knlvpn.com",
+          "port": 80,
+          "username": "user2",
+          "password": "4444",
+          "protocol": "ssh",
+          "payload": "GET / HTTP/1.1[crlf]Host: www.mectel.com.mm[crlf][crlf]"
+        }
+      ];
+      export default servers;
+      """
+        .trimIndent()
+
+    val jsParsed = MecServerParser.parseMecContent(jsPayload)
+    assertEquals(2, jsParsed.size)
+    assertEquals("Server 1", jsParsed[0].name)
+    assertEquals("Server 2", jsParsed[1].name)
+    assertTrue(jsParsed.all { it.category == ServerCategory.MEC && it.protocol == VpnProtocol.SSH })
+  }
+
+  @Test
+  fun `payload formatter replaces host_port protocol and crlf tokens`() {
+    val template = "PUT [host_port] [protocol][crlf]Host: www.mectel.com.mm[crlf][crlf]"
+    val formatted = PayloadFormatter.format(template, "hxi.knlvpn.com", 80)
+    assertEquals("PUT hxi.knlvpn.com:80 HTTP/1.1\r\nHost: www.mectel.com.mm\r\n\r\n", formatted)
+  }
+
+  @Test
+  fun `xray config builder routes ssh profile through local socks5 and tcp dns`() {
+    val mecProfile =
+      MecServerParser.parseMecContent(
+          """{"host":"hxi.knlvpn.com","port":80,"username":"kkuu","password":"3333","protocol":"ssh","payload":"PUT [host_port] [protocol][crlf]Host: www.mectel.com.mm[crlf][crlf]"}"""
+        )
+        .first()
+
+    val configJson =
+      XrayConfigBuilder.buildConfigJson(
+        profile = mecProfile,
+        dnsServers = listOf("1.1.1.1", "8.8.8.8"),
+        localSocksPort = 12345,
+      )
+    val parsed = JsonParser.parseString(configJson).asJsonObject
+    val dnsServers = parsed.getAsJsonObject("dns").getAsJsonArray("servers")
+    assertEquals("tcp://1.1.1.1", dnsServers[0].asString)
+    assertEquals("tcp://8.8.8.8", dnsServers[1].asString)
+
+    val outbound = parsed.getAsJsonArray("outbounds")[0].asJsonObject
+    assertEquals("socks", outbound.get("protocol").asString)
+    val serverObj =
+      outbound.getAsJsonObject("settings").getAsJsonArray("servers")[0].asJsonObject
+    assertEquals("127.0.0.1", serverObj.get("address").asString)
+    assertEquals(12345, serverObj.get("port").asInt)
+  }
+
+  @Test
+  fun `computeVisibleProfiles isolates All SIM and WiFi from MEC category`() {
+    val allSimNode =
+      LinkParser.parse(
+          "vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@sg1.example.com:443?type=ws#SG-01"
+        )
+        .getOrThrow()
+    val mecNode =
+      MecServerParser.parseMecContent(
+          """{"host":"hxi.knlvpn.com","port":80,"username":"kkuu","password":"3333","protocol":"ssh","payload":"PUT [host_port] [protocol][crlf]Host: www.mectel.com.mm[crlf][crlf]"}"""
+        )
+        .first()
+
+    val all = listOf(allSimNode, mecNode)
+    val simVisible =
+      MainViewModel.computeVisibleProfiles(
+        profiles = all,
+        selectedCategory = ServerCategory.ALL_SIM_WIFI,
+        searchQuery = "",
+        selectedCountry = null,
+        sortByFastestPing = false,
+        pingMap = emptyMap(),
+      )
+    assertEquals(listOf(allSimNode.id), simVisible.map { it.id })
+
+    val mecVisible =
+      MainViewModel.computeVisibleProfiles(
+        profiles = all,
+        selectedCategory = ServerCategory.MEC,
+        searchQuery = "",
+        selectedCountry = "Singapore",
+        sortByFastestPing = false,
+        pingMap = emptyMap(),
+      )
+    assertEquals(listOf(mecNode.id), mecVisible.map { it.id })
+  }
+
+  @Test
+  fun `default mec url is configured and parser supports comma separated and wrapped objects`() {
+    assertEquals(
+      "https://raw.githubusercontent.com/hlainghtetaungdev/mec/refs/heads/main/ssh.js",
+      SubscriptionRepository.DEFAULT_MEC_SUBSCRIPTION_URL,
+    )
+
+    val commaSeparated =
+      """
+      {"host":"h1.example.com","port":80,"username":"u1","password":"p1","protocol":"ssh","payload":"PUT [host_port] [protocol][crlf][crlf]"},
+      {"host":"h2.example.com","port":80,"username":"u2","password":"p2","protocol":"ssh","payload":"PUT [host_port] [protocol][crlf][crlf]"}
+      """
+        .trimIndent()
+    val commaParsed = MecServerParser.parseMecContent(commaSeparated)
+    assertEquals(2, commaParsed.size)
+    assertEquals(listOf("Server 1", "Server 2"), commaParsed.map { it.name })
+
+    val wrappedMap =
+      """
+      export default {
+        "ssh": {
+          "host": "h3.example.com",
+          "port": 80,
+          "username": "u3",
+          "password": "p3",
+          "protocol": "ssh",
+          "payload": "PUT [host_port] [protocol][crlf][crlf]"
+        }
+      };
+      """
+        .trimIndent()
+    val wrappedParsed = MecServerParser.parseMecContent(wrappedMap)
+    assertEquals(1, wrappedParsed.size)
+    assertEquals("Server 1", wrappedParsed[0].name)
+    assertEquals("h3.example.com", wrappedParsed[0].address)
   }
 }
