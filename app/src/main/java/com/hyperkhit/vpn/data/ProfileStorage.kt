@@ -82,7 +82,7 @@ class ProfileStorage(private val context: Context) {
     context.profileDataStore.data
       .map { prefs ->
         prefs[subscriptionUrlKey]?.takeIf { it.isNotBlank() }
-          ?: SubscriptionRepository.DEFAULT_SUBSCRIPTION_URL
+          ?: SubscriptionRepository.API_URL
       }
       .distinctUntilChanged()
 
@@ -90,7 +90,7 @@ class ProfileStorage(private val context: Context) {
     context.profileDataStore.data
       .map { prefs ->
         prefs[mecSubscriptionUrlKey]?.takeIf { it.isNotBlank() }
-          ?: SubscriptionRepository.DEFAULT_MEC_SUBSCRIPTION_URL
+          ?: SubscriptionRepository.API_URL
       }
       .distinctUntilChanged()
 
@@ -216,6 +216,19 @@ class ProfileStorage(private val context: Context) {
         }
       }
     }
+
+  private val apiCachePrefs by lazy {
+    context.getSharedPreferences(API_CACHE_PREFS_NAME, Context.MODE_PRIVATE)
+  }
+
+  fun saveCachedDecodedApiJson(decodedJson: String) {
+    if (decodedJson.isBlank()) return
+    apiCachePrefs.edit().putString(KEY_CACHED_DECODED_JSON, decodedJson).apply()
+  }
+
+  fun getCachedDecodedApiJson(): String? {
+    return apiCachePrefs.getString(KEY_CACHED_DECODED_JSON, null)?.takeIf { it.isNotBlank() }
+  }
 
   suspend fun selectProfile(profileId: String) =
     withContext(Dispatchers.IO) {
@@ -402,5 +415,7 @@ class ProfileStorage(private val context: Context) {
 
   companion object {
     const val MAX_PING_HISTORY_PER_SERVER = 8
+    private const val API_CACHE_PREFS_NAME = "hyper_khit_api_cache"
+    private const val KEY_CACHED_DECODED_JSON = "decoded_api_json"
   }
 }

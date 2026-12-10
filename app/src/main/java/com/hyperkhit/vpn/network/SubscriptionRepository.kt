@@ -15,39 +15,35 @@ import kotlinx.coroutines.withContext
 
 object SubscriptionRepository {
 
-  const val DEFAULT_SUBSCRIPTION_URL = "https://api.hlainghtetaung.com/vpn-key/api.php"
-  const val DEFAULT_MEC_SUBSCRIPTION_URL =
-    "https://raw.githubusercontent.com/hlainghtetaungdev/mec/refs/heads/main/ssh.js"
+  const val API_URL = "https://hyperkhitvpn.hlainghtetaung.com/api.php"
+  const val API_SECRET_KEY = EncryptedApiDecoder.DEFAULT_SECRET_KEY
+
+  suspend fun fetchEncryptedApi(apiUrl: String = API_URL): Result<DecodedApiBundle> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val rawBody = downloadTextWithRedirects(apiUrl.trim())
+        val bundle = EncryptedApiDecoder.decodeEnvelope(rawBody, API_SECRET_KEY).getOrThrow()
+        bundle
+      }
+    }
 
   suspend fun fetchProfiles(
-    subscriptionUrl: String = DEFAULT_SUBSCRIPTION_URL
+    subscriptionUrl: String = API_URL
   ): Result<List<VpnProfile>> =
     withContext(Dispatchers.IO) {
       runCatching {
         val rawBody = downloadTextWithRedirects(subscriptionUrl.trim())
-        val profiles = parseSubscriptionContent(rawBody)
+        val trimmed = rawBody.trim()
+        val profiles =
+          if (trimmed.startsWith("{")) {
+            EncryptedApiDecoder.decodeEnvelope(trimmed, API_SECRET_KEY).getOrThrow().servers
+          } else {
+            parseSubscriptionContent(trimmed)
+          }
         if (profiles.isEmpty()) {
           throw IllegalStateException(
-            "No valid VMess, VLESS, Trojan, or Shadowsocks keys found in subscription."
+            "No valid servers found in encrypted API response."
           )
-        }
-        profiles
-      }
-    }
-
-  suspend fun fetchMecProfiles(
-    mecUrl: String = DEFAULT_MEC_SUBSCRIPTION_URL
-  ): Result<List<VpnProfile>> =
-    withContext(Dispatchers.IO) {
-      runCatching {
-        val trimmed = mecUrl.trim()
-        if (trimmed.isEmpty()) {
-          throw IllegalStateException("MEC server link is not configured.")
-        }
-        val rawBody = downloadTextWithRedirects(trimmed)
-        val profiles = com.hyperkhit.vpn.parser.MecServerParser.parseMecContent(rawBody)
-        if (profiles.isEmpty()) {
-          throw IllegalStateException("No valid MEC SSH servers found in response.")
         }
         profiles
       }
@@ -128,8 +124,10 @@ object SubscriptionRepository {
         connectTimeout = 15_000
         readTimeout = 15_000
         instanceFollowRedirects = false
+        useCaches = false
         setRequestProperty("User-Agent", "HyperKhitVPN/1.0")
-        setRequestProperty("Accept", "text/plain, */*")
+        setRequestProperty("Accept", "application/json, text/plain, */*")
+        setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate")
       }
 
       try {
@@ -143,12 +141,12 @@ object SubscriptionRepository {
             return reader.readText()
           }
         } else {
-          throw IllegalStateException("Subscription server returned HTTP $code.")
+          throw IllegalStateException("API server returned HTTP $code.")
         }
       } finally {
         conn.disconnect()
       }
     }
-    throw IllegalStateException("Too many redirects while fetching subscription.")
+    throw IllegalStateException("Too many redirects while fetching API.")
   }
 }

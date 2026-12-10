@@ -78,8 +78,8 @@ data class MainUiState(
   val connectionState: ConnectionState = ConnectionState.DISCONNECTED,
   val activeProfileId: String? = null,
   val connectedSinceMillis: Long? = null,
-  val subscriptionUrl: String = SubscriptionRepository.DEFAULT_SUBSCRIPTION_URL,
-  val mecSubscriptionUrl: String = SubscriptionRepository.DEFAULT_MEC_SUBSCRIPTION_URL,
+  val subscriptionUrl: String = SubscriptionRepository.API_URL,
+  val mecSubscriptionUrl: String = SubscriptionRepository.API_URL,
   val isSyncing: Boolean = false,
   val isPinging: Boolean = false,
   val isFindingFastest: Boolean = false,
@@ -91,8 +91,8 @@ data class MainUiState(
 )
 
 private data class SyncAndPingState(
-  val subscriptionUrl: String = SubscriptionRepository.DEFAULT_SUBSCRIPTION_URL,
-  val mecSubscriptionUrl: String = SubscriptionRepository.DEFAULT_MEC_SUBSCRIPTION_URL,
+  val subscriptionUrl: String = SubscriptionRepository.API_URL,
+  val mecSubscriptionUrl: String = SubscriptionRepository.API_URL,
   val isSyncing: Boolean = false,
   val isPinging: Boolean = false,
   val isFindingFastest: Boolean = false,
@@ -378,41 +378,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       viewModelScope.launch(Dispatchers.IO) {
         _isSyncing.value = true
         val url = storage.subscriptionUrlFlow.first()
-        val mecUrl = storage.mecSubscriptionUrlFlow.first()
-
-        val allSimDeferred = async { SubscriptionRepository.fetchProfiles(url) }
-        val mecDeferred =
-          if (mecUrl.isNotBlank()) async { SubscriptionRepository.fetchMecProfiles(mecUrl) }
-          else null
-
-        val allSimResult = allSimDeferred.await()
-        val mecResult = mecDeferred?.await()
+        val apiResult = SubscriptionRepository.fetchEncryptedApi(url)
 
         var combined = storage.getProfilesSnapshot()
         var totalUpdated = 0
 
-        allSimResult.onSuccess { fetched ->
-          combined = storage.replaceCategoryProfiles(ServerCategory.ALL_SIM_WIFI, fetched)
-          totalUpdated += fetched.size
-        }
-        mecResult?.onSuccess { fetchedMec ->
-          combined = storage.replaceCategoryProfiles(ServerCategory.MEC, fetchedMec)
-          totalUpdated += fetchedMec.size
+        apiResult.onSuccess { bundle ->
+          storage.saveCachedDecodedApiJson(bundle.decodedJson)
+          val simWifi = bundle.servers.filter { it.safeCategory == ServerCategory.ALL_SIM_WIFI }
+          val mec = bundle.servers.filter { it.safeCategory == ServerCategory.MEC }
+          storage.replaceCategoryProfiles(ServerCategory.ALL_SIM_WIFI, simWifi)
+          combined = storage.replaceCategoryProfiles(ServerCategory.MEC, mec)
+          totalUpdated = bundle.servers.size
         }
 
         _isSyncing.value = false
 
-        val allSimErr = allSimResult.exceptionOrNull()
-        val mecErr = mecResult?.exceptionOrNull()
+        val apiErr = apiResult.exceptionOrNull()
 
         if (showFeedback) {
           when {
             totalUpdated > 0 -> _snackbarMessages.tryEmit("Updated $totalUpdated servers.")
-            mecErr != null -> _snackbarMessages.tryEmit(mecErr.message ?: "Failed to update MEC servers.")
-            allSimErr != null -> _snackbarMessages.tryEmit(allSimErr.message ?: "Failed to update servers.")
+            apiErr != null -> _snackbarMessages.tryEmit(apiErr.message ?: "Failed to update servers.")
           }
         } else if (combined.isEmpty()) {
-          val msg = allSimErr?.message ?: mecErr?.message
+          val msg = apiErr?.message
           if (!msg.isNullOrBlank()) {
             _snackbarMessages.tryEmit(msg)
           }

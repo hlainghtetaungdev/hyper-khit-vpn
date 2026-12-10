@@ -41,7 +41,6 @@ import com.hyperkhit.vpn.vpn.VpnStateHolder
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
@@ -273,20 +272,45 @@ class MainActivity : ComponentActivity() {
 
   private fun handleNativeSyncRequest() {
     lifecycleScope.launch(Dispatchers.IO) {
-      val v2rayDeferred = async {
-        SubscriptionRepository.fetchRawText(SubscriptionRepository.DEFAULT_SUBSCRIPTION_URL)
+      val cachedJson = storage.getCachedDecodedApiJson()
+      if (cachedJson != null && ::webView.isInitialized) {
+        val cachedJs = JSONObject.quote(cachedJson)
+        val cacheCall =
+          "if (typeof window.onNativeApiSync === 'function') { window.onNativeApiSync($cachedJs, true); }"
+        webView.post { webView.evaluateJavascript(cacheCall, null) }
       }
-      val mecDeferred = async {
-        SubscriptionRepository.fetchRawText(SubscriptionRepository.DEFAULT_MEC_SUBSCRIPTION_URL)
-      }
-      val v2rayText = v2rayDeferred.await().getOrDefault("")
-      val mecText = mecDeferred.await().getOrDefault("")
-      val v2rayJs = JSONObject.quote(v2rayText)
-      val mecJs = JSONObject.quote(mecText)
-      val jsCall =
-        "if (typeof window.onNativeServersSync === 'function') { window.onNativeServersSync($v2rayJs, $mecJs); }"
-      if (::webView.isInitialized) {
-        webView.post { webView.evaluateJavascript(jsCall, null) }
+
+      val liveResult = SubscriptionRepository.fetchEncryptedApi()
+      liveResult.onSuccess { bundle ->
+        storage.saveCachedDecodedApiJson(bundle.decodedJson)
+        runCatching {
+          val simWifi =
+            bundle.servers.filter {
+              it.safeCategory == com.hyperkhit.vpn.model.ServerCategory.ALL_SIM_WIFI
+            }
+          val mec =
+            bundle.servers.filter {
+              it.safeCategory == com.hyperkhit.vpn.model.ServerCategory.MEC
+            }
+          storage.replaceCategoryProfiles(
+            com.hyperkhit.vpn.model.ServerCategory.ALL_SIM_WIFI,
+            simWifi,
+          )
+          storage.replaceCategoryProfiles(com.hyperkhit.vpn.model.ServerCategory.MEC, mec)
+        }
+        val liveJs = JSONObject.quote(bundle.decodedJson)
+        val liveCall =
+          "if (typeof window.onNativeApiSync === 'function') { window.onNativeApiSync($liveJs, false); }"
+        if (::webView.isInitialized) {
+          webView.post { webView.evaluateJavascript(liveCall, null) }
+        }
+      }.onFailure { err ->
+        if (cachedJson == null && ::webView.isInitialized) {
+          val errJs = JSONObject.quote(err.message ?: "Unable to sync servers.")
+          val errCall =
+            "if (typeof window.onNativeApiSyncError === 'function') { window.onNativeApiSyncError($errJs); }"
+          webView.post { webView.evaluateJavascript(errCall, null) }
+        }
       }
     }
   }

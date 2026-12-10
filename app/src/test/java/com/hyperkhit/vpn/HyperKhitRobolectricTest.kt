@@ -57,18 +57,22 @@ class HyperKhitRobolectricTest {
   }
 
   @Test
-  fun `bundled offline fallback assets exist and contain AndroidBridge integration`() {
+  fun `bundled single-file offline fallback asset exists and uses encrypted api`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
-    val html = context.assets.open("index.html").bufferedReader().use { it.readText() }
-    val css = context.assets.open("styles.css").bufferedReader().use { it.readText() }
-    val js = context.assets.open("app.js").bufferedReader().use { it.readText() }
+    val assetFiles = context.assets.list("")?.toSet().orEmpty()
+    assertTrue(assetFiles.contains("index.html"))
+    assertTrue(!assetFiles.contains("styles.css"))
+    assertTrue(!assetFiles.contains("app.js"))
 
+    val html = context.assets.open("index.html").bufferedReader().use { it.readText() }
     assertTrue(html.contains("HYPER KHIT"))
-    assertTrue(css.contains("--blue-primary"))
-    assertTrue(js.contains("https://api.hlainghtetaung.com/vpn-key/api.php"))
-    assertTrue(js.contains("https://raw.githubusercontent.com/hlainghtetaungdev/mec/refs/heads/main/ssh.js"))
-    assertTrue(js.contains("AndroidBridge"))
-    assertTrue(js.contains("onVpnStateChanged"))
+    assertTrue(html.contains("https://hyperkhitvpn.hlainghtetaung.com/api.php"))
+    assertTrue(html.contains("hsuhsumyat"))
+    assertTrue(html.contains("AndroidBridge"))
+    assertTrue(html.contains("onVpnStateChanged"))
+    assertTrue(html.contains("onNativeApiSync"))
+    assertTrue(!html.contains("api.hlainghtetaung.com/vpn-key/api.php"))
+    assertTrue(!html.contains("raw.githubusercontent.com/hlainghtetaungdev/mec"))
   }
 
   private fun findWebView(group: ViewGroup?): WebView? {

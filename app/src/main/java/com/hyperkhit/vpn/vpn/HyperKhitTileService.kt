@@ -64,9 +64,22 @@ class HyperKhitTileService : TileService() {
       val storage = ProfileStorage(applicationContext)
       var profile = storage.getSelectedOrFirstProfile()
       if (profile == null) {
-        val fetched = SubscriptionRepository.fetchProfiles().getOrNull()
-        if (!fetched.isNullOrEmpty()) {
-          val merged = storage.replaceSubscriptionProfiles(fetched)
+        val bundle = SubscriptionRepository.fetchEncryptedApi().getOrNull()
+        if (bundle != null && bundle.servers.isNotEmpty()) {
+          storage.saveCachedDecodedApiJson(bundle.decodedJson)
+          val simWifi =
+            bundle.servers.filter {
+              it.safeCategory == com.hyperkhit.vpn.model.ServerCategory.ALL_SIM_WIFI
+            }
+          val mec =
+            bundle.servers.filter {
+              it.safeCategory == com.hyperkhit.vpn.model.ServerCategory.MEC
+            }
+          storage.replaceCategoryProfiles(
+            com.hyperkhit.vpn.model.ServerCategory.ALL_SIM_WIFI,
+            simWifi,
+          )
+          val merged = storage.replaceCategoryProfiles(com.hyperkhit.vpn.model.ServerCategory.MEC, mec)
           profile = merged.firstOrNull()
         }
       }

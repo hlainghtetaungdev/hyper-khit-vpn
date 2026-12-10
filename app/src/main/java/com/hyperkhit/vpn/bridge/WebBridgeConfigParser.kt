@@ -46,9 +46,9 @@ object WebBridgeConfigParser {
           .ifBlank { obj.getString("ps") }
           .trim()
 
-      // 1. JSON wrapping a raw URI ("rawLink", "uri", "link", "url", "key")
+      // 1. JSON wrapping a raw URI ("raw_uri", "rawLink", "uri", "link", "url", "key")
       val embeddedUri =
-        listOf("rawLink", "uri", "link", "url", "key")
+        listOf("raw_uri", "rawLink", "raw_link", "uri", "link", "url", "key")
           .asSequence()
           .map { obj.getString(it).trim() }
           .firstOrNull { hasSupportedUriScheme(it) }
@@ -190,7 +190,7 @@ object WebBridgeConfigParser {
       shortId = obj.getString("shortId").ifBlank { obj.getString("sid") },
       spiderX = obj.getString("spiderX").ifBlank { obj.getString("spx") },
       headerType = obj.getString("headerType").ifBlank { obj.getString("type") },
-      rawLink = obj.getString("rawLink"),
+      rawLink = obj.getString("raw_uri").ifBlank { obj.getString("rawLink") },
       isFromSubscription = true,
       category = ServerCategory.ALL_SIM_WIFI,
     )

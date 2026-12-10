@@ -10,6 +10,7 @@ import com.hyperkhit.vpn.model.PingStatus
 import com.hyperkhit.vpn.model.ServerCategory
 import com.hyperkhit.vpn.model.VpnProtocol
 import com.hyperkhit.vpn.network.DiagnosticsRepository
+import com.hyperkhit.vpn.network.EncryptedApiDecoder
 import com.hyperkhit.vpn.network.SubscriptionRepository
 import com.hyperkhit.vpn.parser.LinkParser
 import com.hyperkhit.vpn.parser.MecServerParser
@@ -468,11 +469,12 @@ class LinkParserAndConfigTest {
   }
 
   @Test
-  fun `default mec url is configured and parser supports comma separated and wrapped objects`() {
+  fun `single encrypted api url is configured and parser supports comma separated and wrapped objects`() {
     assertEquals(
-      "https://raw.githubusercontent.com/hlainghtetaungdev/mec/refs/heads/main/ssh.js",
-      SubscriptionRepository.DEFAULT_MEC_SUBSCRIPTION_URL,
+      "https://hyperkhitvpn.hlainghtetaung.com/api.php",
+      SubscriptionRepository.API_URL,
     )
+    assertEquals("hsuhsumyat", SubscriptionRepository.API_SECRET_KEY)
 
     val commaSeparated =
       """
@@ -512,7 +514,7 @@ class LinkParserAndConfigTest {
         "id": "sg_node_1",
         "name": "Singapore 01",
         "protocol": "vless",
-        "rawLink": "vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@sg.example.com:443?type=ws&security=tls#SG-01"
+        "raw_uri": "vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@sg.example.com:443?type=ws&security=tls#SG-01"
       }
       """
         .trimIndent()
@@ -604,5 +606,67 @@ class LinkParserAndConfigTest {
     bridge.openExternalUrl("javascript:alert(1)")
     bridge.openExternalUrl("file:///etc/passwd")
     assertEquals(null, openedUrl)
+  }
+
+  @Test
+  fun `encrypted api decoder decrypts base64 xor payload with hsuhsumyat into notifications and servers`() {
+    val plainJson =
+      """
+      {
+        "notification": {
+          "title": "System Update",
+          "message": "Server အသစ်များထည့်သွင်းပြီးပါပြီ",
+          "action_url": "https://t.me/hyperkhit",
+          "is_active": 1
+        },
+        "servers": [
+          {
+            "id": 101,
+            "name": "SG VIP 01",
+            "protocol": "vless",
+            "country": "Singapore",
+            "raw_uri": "vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@sg1.example.com:443?type=ws&security=tls#SG-VIP"
+          },
+          {
+            "id": 202,
+            "name": "MEC Tunnel 1",
+            "protocol": "ssh",
+            "country": "MEC",
+            "host": "hxi.knlvpn.com",
+            "port": 80,
+            "username": "kkuu",
+            "password": "3333",
+            "payload": "PUT [host_port] [protocol][crlf]Host: www.mectel.com.mm[crlf][crlf]"
+          }
+        ]
+      }
+      """
+        .trimIndent()
+
+    val plainBytes = plainJson.toByteArray(StandardCharsets.UTF_8)
+    val keyBytes = "hsuhsumyat".toByteArray(StandardCharsets.UTF_8)
+    val cipherBytes = ByteArray(plainBytes.size)
+    for (i in plainBytes.indices) {
+      cipherBytes[i] = ((plainBytes[i].toInt() and 0xFF) xor (keyBytes[i % keyBytes.size].toInt() and 0xFF)).toByte()
+    }
+    val payloadB64 = Base64.getEncoder().encodeToString(cipherBytes)
+    val envelope = """{"v":1,"payload":"$payloadB64"}"""
+
+    val bundle = EncryptedApiDecoder.decodeEnvelope(envelope).getOrThrow()
+    assertEquals("System Update", bundle.notification?.title)
+    assertEquals("Server အသစ်များထည့်သွင်းပြီးပါပြီ", bundle.notification?.message)
+    assertEquals("https://t.me/hyperkhit", bundle.notification?.actionUrl)
+    assertTrue(bundle.notification?.isActive == true)
+
+    assertEquals(2, bundle.servers.size)
+    assertEquals("101", bundle.servers[0].id)
+    assertEquals(VpnProtocol.VLESS, bundle.servers[0].protocol)
+    assertEquals(ServerCategory.ALL_SIM_WIFI, bundle.servers[0].category)
+
+    assertEquals("202", bundle.servers[1].id)
+    assertEquals(VpnProtocol.SSH, bundle.servers[1].protocol)
+    assertEquals(ServerCategory.MEC, bundle.servers[1].category)
+    assertEquals("hxi.knlvpn.com", bundle.servers[1].address)
+    assertEquals("3333", bundle.servers[1].password)
   }
 }
