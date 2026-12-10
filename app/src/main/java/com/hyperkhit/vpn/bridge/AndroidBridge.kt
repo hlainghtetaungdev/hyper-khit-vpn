@@ -12,6 +12,13 @@ class AndroidBridge(
   private val onOpenExternalUrl: (String) -> Unit,
   private val onNativeSyncRequested: () -> Unit = {},
   private val onPingServersRequested: (String) -> Unit = {},
+  private val onGetDeviceId: () -> String = { "" },
+  private val onGetPremiumStatus: () -> String = { "{}" },
+  private val onActivatePremium: (String) -> Unit = {},
+  private val onRefreshPremiumStatus: () -> Unit = {},
+  private val onGetPremiumServers: () -> String = { "[]" },
+  private val onConnectServerById: (String) -> Unit = {},
+  private val onGetAppVersion: () -> String = { "1.0" },
 ) {
 
   @JavascriptInterface
@@ -51,6 +58,38 @@ class AndroidBridge(
       onPingServersRequested(payload)
     }
   }
+
+  @JavascriptInterface
+  fun getDeviceId(): String = onGetDeviceId()
+
+  @JavascriptInterface
+  fun getPremiumStatus(): String = onGetPremiumStatus()
+
+  @JavascriptInterface
+  fun activatePremium(key: String?) {
+    onActivatePremium(key.orEmpty().trim())
+  }
+
+  @JavascriptInterface
+  fun refreshPremiumStatus() {
+    onRefreshPremiumStatus()
+  }
+
+  @JavascriptInterface
+  fun getPremiumServers(): String = onGetPremiumServers()
+
+  @JavascriptInterface
+  fun connectServerById(serverId: String?) {
+    val cleanId = serverId?.trim().orEmpty()
+    if (cleanId.isEmpty()) {
+      onConnectError("Invalid server ID.")
+      return
+    }
+    onConnectServerById(cleanId)
+  }
+
+  @JavascriptInterface
+  fun getAppVersion(): String = onGetAppVersion()
 
   companion object {
     private val ALLOWED_SCHEMES = setOf("http", "https", "tg")

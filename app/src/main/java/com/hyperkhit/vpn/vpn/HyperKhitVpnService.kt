@@ -19,12 +19,15 @@ import android.service.quicksettings.TileService
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.google.gson.Gson
+import com.hyperkhit.vpn.BuildConfig
 import com.hyperkhit.vpn.MainActivity
 import com.hyperkhit.vpn.R
+import com.hyperkhit.vpn.data.PremiumStorage
 import com.hyperkhit.vpn.data.ProfileStorage
 import com.hyperkhit.vpn.model.ConnectionState
 import com.hyperkhit.vpn.model.VpnProfile
 import com.hyperkhit.vpn.model.VpnProtocol
+import com.hyperkhit.vpn.network.PremiumRepository
 import com.hyperkhit.vpn.ssh.SshTunnelManager
 import com.hyperkhit.vpn.util.TrafficFormatter
 import com.hyperkhit.vpn.xray.XrayConfigBuilder
@@ -52,12 +55,14 @@ class HyperKhitVpnService : VpnService() {
     const val ACTION_CONNECT = "com.hyperkhit.vpn.action.CONNECT"
     const val ACTION_DISCONNECT = "com.hyperkhit.vpn.action.DISCONNECT"
     const val EXTRA_PROFILE_JSON = "extra_profile_json"
+    const val EXTRA_IS_PREMIUM = "extra_is_premium"
 
-    fun start(context: Context, profile: VpnProfile) {
+    fun start(context: Context, profile: VpnProfile, isPremium: Boolean = false) {
       val intent =
         Intent(context, HyperKhitVpnService::class.java).apply {
           action = ACTION_CONNECT
           putExtra(EXTRA_PROFILE_JSON, Gson().toJson(profile))
+          putExtra(EXTRA_IS_PREMIUM, isPremium)
         }
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         context.startForegroundService(intent)
@@ -108,12 +113,14 @@ class HyperKhitVpnService : VpnService() {
   private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
   private val gson = Gson()
   private lateinit var storage: ProfileStorage
+  private lateinit var premiumStorage: PremiumStorage
   private lateinit var openAppPendingIntent: PendingIntent
   private lateinit var disconnectPendingIntent: PendingIntent
 
   @Volatile private var vpnInterface: ParcelFileDescriptor? = null
   @Volatile private var coreController: CoreController? = null
   @Volatile private var activeProfile: VpnProfile? = null
+  @Volatile private var activeProfileIsPremium: Boolean = false
   @Volatile private var activeDnsServers: List<String> = XrayConfigBuilder.DEFAULT_DNS_SERVERS
   private val sshTunnelManager = SshTunnelManager()
 
@@ -135,6 +142,7 @@ class HyperKhitVpnService : VpnService() {
   override fun onCreate() {
     super.onCreate()
     storage = ProfileStorage(applicationContext)
+    premiumStorage = PremiumStorage(applicationContext)
     createNotificationChannel()
     initCachedPendingIntents()
     registerNetworkCallbackSafe()
@@ -173,6 +181,7 @@ class HyperKhitVpnService : VpnService() {
 
       ACTION_CONNECT -> {
         val profileJson = intent.getStringExtra(EXTRA_PROFILE_JSON)
+        val isPremium = intent.getBooleanExtra(EXTRA_IS_PREMIUM, false)
         val profile =
           profileJson?.let { runCatching { gson.fromJson(it, VpnProfile::class.java) }.getOrNull() }
         if (profile == null) {
@@ -182,7 +191,16 @@ class HyperKhitVpnService : VpnService() {
           return START_NOT_STICKY
         }
 
+        if (isPremium && !premiumStorage.isPremiumActiveNow()) {
+          val msg = "Active Premium membership required to connect to Premium servers."
+          VpnStateHolder.notifyPremiumExpired(msg)
+          requestTileUpdate(applicationContext)
+          stopSelf()
+          return START_NOT_STICKY
+        }
+
         activeProfile = profile
+        activeProfileIsPremium = isPremium
         networkLostObserved.set(false)
         autoReconnectAttempts = 0
 
@@ -327,6 +345,29 @@ class HyperKhitVpnService : VpnService() {
           if (tickCount >= USAGE_FLUSH_INTERVAL_TICKS) {
             tickCount = 0
             flushPendingUsageStats()
+          }
+
+          if (activeProfileIsPremium) {
+            val statusNow = premiumStorage.getMembershipStatus()
+            if (!statusNow.isPremium) {
+              VpnStateHolder.notifyPremiumExpired(
+                statusNow.message.ifBlank { "Premium membership has expired." }
+              )
+              disconnectAndStop(userRequested = false)
+              break
+            }
+            if (tickCount == 0 && (now - statusNow.lastValidatedEpochMs) >= 300_000L) {
+              val refreshed =
+                PremiumRepository.refreshMembershipStatus(premiumStorage, BuildConfig.VERSION_NAME)
+                  .getOrNull()
+              if (refreshed != null && !refreshed.isPremium) {
+                VpnStateHolder.notifyPremiumExpired(
+                  refreshed.message.ifBlank { "Premium membership expired or revoked." }
+                )
+                disconnectAndStop(userRequested = false)
+                break
+              }
+            }
           }
 
           val snapshot = VpnStateHolder.trafficStats.value

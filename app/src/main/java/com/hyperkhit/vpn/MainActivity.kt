@@ -29,15 +29,26 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.gson.JsonParser
+import com.google.gson.stream.JsonReader
 import com.hyperkhit.vpn.bridge.AndroidBridge
+import com.hyperkhit.vpn.bridge.PingTarget
+import com.hyperkhit.vpn.bridge.WebBridgeConfigParser
+import com.hyperkhit.vpn.data.PremiumStorage
 import com.hyperkhit.vpn.data.ProfileStorage
 import com.hyperkhit.vpn.model.ConnectionState
+import com.hyperkhit.vpn.model.PremiumActivationResult
+import com.hyperkhit.vpn.model.PremiumMembershipStatus
+import com.hyperkhit.vpn.model.SanitizedServerMetadata
+import com.hyperkhit.vpn.model.ServerCategory
 import com.hyperkhit.vpn.model.VpnProfile
+import com.hyperkhit.vpn.network.PremiumRepository
 import com.hyperkhit.vpn.network.SubscriptionRepository
 import com.hyperkhit.vpn.util.TrafficFormatter
 import com.hyperkhit.vpn.vpn.HyperKhitVpnService
 import com.hyperkhit.vpn.vpn.TrafficStats
 import com.hyperkhit.vpn.vpn.VpnStateHolder
+import java.io.StringReader
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,6 +59,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
@@ -88,10 +100,16 @@ class MainActivity : ComponentActivity() {
     }
   }
 
+  private data class PendingConnectionRequest(
+    val profile: VpnProfile,
+    val isPremium: Boolean,
+  )
+
   private lateinit var rootContainer: FrameLayout
   private lateinit var webView: WebView
   private lateinit var storage: ProfileStorage
-  private var pendingConnectProfile: VpnProfile? = null
+  private lateinit var premiumStorage: PremiumStorage
+  private var pendingConnectRequest: PendingConnectionRequest? = null
   private var notificationPromptedThisSession = false
   private var connectedTickerJob: Job? = null
   private var pingServersJob: Job? = null
@@ -99,10 +117,10 @@ class MainActivity : ComponentActivity() {
 
   private val vpnPermissionLauncher =
     registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-      val profile = pendingConnectProfile
-      pendingConnectProfile = null
-      if (result.resultCode == Activity.RESULT_OK && profile != null) {
-        startNativeVpn(profile)
+      val req = pendingConnectRequest
+      pendingConnectRequest = null
+      if (result.resultCode == Activity.RESULT_OK && req != null) {
+        startNativeVpn(req.profile, req.isPremium)
       } else {
         val deniedMsg = getString(R.string.error_vpn_permission_denied)
         VpnStateHolder.setError(deniedMsg)
@@ -112,14 +130,15 @@ class MainActivity : ComponentActivity() {
 
   private val notificationPermissionLauncher =
     registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-      val profile = pendingConnectProfile ?: return@registerForActivityResult
-      launchVpnWithPermissionCheck(profile)
+      val req = pendingConnectRequest ?: return@registerForActivityResult
+      launchVpnWithPermissionCheck(req.profile, req.isPremium)
     }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     storage = ProfileStorage(applicationContext)
+    premiumStorage = PremiumStorage(applicationContext)
 
     rootContainer =
       FrameLayout(this).apply {
@@ -153,8 +172,29 @@ class MainActivity : ComponentActivity() {
 
     setupBackNavigation()
     observeVpnStateForWebView()
+    bootstrapDeviceRegistrationAndPremium()
 
     loadRemoteUiWithCacheBusting()
+  }
+
+  private fun bootstrapDeviceRegistrationAndPremium() {
+    lifecycleScope.launch(Dispatchers.IO) {
+      val wasPremium = premiumStorage.isPremiumActiveNow()
+      val regResult =
+        PremiumRepository.ensureDeviceRegistered(premiumStorage, BuildConfig.VERSION_NAME)
+      if (regResult.isSuccess) {
+        val refreshed =
+          PremiumRepository.refreshMembershipStatus(premiumStorage, BuildConfig.VERSION_NAME)
+            .getOrNull()
+        if (refreshed != null) {
+          pushPremiumStatusToWebView(refreshed)
+          pushPremiumServersToWebView()
+          if (wasPremium && !refreshed.isPremium) {
+            pushPremiumExpiredToWebView(refreshed.message)
+          }
+        }
+      }
+    }
   }
 
   @SuppressLint("SetJavaScriptEnabled")
@@ -176,7 +216,7 @@ class MainActivity : ComponentActivity() {
 
     val bridge =
       AndroidBridge(
-        onConnectRequested = { profile -> handleConnectFromBridge(profile) },
+        onConnectRequested = { profile -> handleConnectFromBridge(profile, isPremium = false) },
         onConnectError = { errorMsg ->
           runOnUiThread {
             VpnStateHolder.setError(errorMsg)
@@ -190,6 +230,17 @@ class MainActivity : ComponentActivity() {
         onOpenExternalUrl = { safeUrl -> runOnUiThread { openExternalBrowser(safeUrl) } },
         onNativeSyncRequested = { handleNativeSyncRequest() },
         onPingServersRequested = { serversJson -> handlePingServersRequest(serversJson) },
+        onGetDeviceId = { premiumStorage.getOrCreateDeviceId() },
+        onGetPremiumStatus = {
+          membershipToJson(premiumStorage.getMembershipStatus()).toString()
+        },
+        onActivatePremium = { key -> handleActivatePremiumRequest(key) },
+        onRefreshPremiumStatus = { handleRefreshPremiumStatusRequest() },
+        onGetPremiumServers = {
+          sanitizedMetadataToJsonArray(premiumStorage.getSanitizedPremiumMetadata()).toString()
+        },
+        onConnectServerById = { serverId -> handleConnectServerById(serverId) },
+        onGetAppVersion = { BuildConfig.VERSION_NAME },
       )
     targetWebView.addJavascriptInterface(bridge, "AndroidBridge")
 
@@ -238,6 +289,8 @@ class MainActivity : ComponentActivity() {
           super.onPageFinished(view, url)
           lastPushedSignature = null
           emitCurrentVpnSnapshot()
+          pushPremiumStatusToWebView(premiumStorage.getMembershipStatus())
+          pushPremiumServersToWebView()
         }
       }
   }
@@ -286,35 +339,158 @@ class MainActivity : ComponentActivity() {
       }
 
       val liveResult = SubscriptionRepository.fetchEncryptedApi()
-      liveResult.onSuccess { bundle ->
-        storage.saveCachedDecodedApiJson(bundle.decodedJson)
-        runCatching {
-          val simWifi =
-            bundle.servers.filter {
-              it.safeCategory == com.hyperkhit.vpn.model.ServerCategory.ALL_SIM_WIFI
-            }
-          val mec =
-            bundle.servers.filter {
-              it.safeCategory == com.hyperkhit.vpn.model.ServerCategory.MEC
-            }
-          storage.replaceCategoryProfiles(
-            com.hyperkhit.vpn.model.ServerCategory.ALL_SIM_WIFI,
-            simWifi,
-          )
-          storage.replaceCategoryProfiles(com.hyperkhit.vpn.model.ServerCategory.MEC, mec)
+      liveResult
+        .onSuccess { bundle ->
+          storage.saveCachedDecodedApiJson(bundle.decodedJson)
+          runCatching {
+            val simWifi =
+              bundle.servers.filter { it.safeCategory == ServerCategory.ALL_SIM_WIFI }
+            val mec = bundle.servers.filter { it.safeCategory == ServerCategory.MEC }
+            storage.replaceCategoryProfiles(ServerCategory.ALL_SIM_WIFI, simWifi)
+            storage.replaceCategoryProfiles(ServerCategory.MEC, mec)
+          }
+          val liveJs = JSONObject.quote(bundle.decodedJson)
+          val liveCall =
+            "if (typeof window.onNativeApiSync === 'function') { window.onNativeApiSync($liveJs, false); }"
+          if (::webView.isInitialized) {
+            webView.post { webView.evaluateJavascript(liveCall, null) }
+          }
         }
-        val liveJs = JSONObject.quote(bundle.decodedJson)
-        val liveCall =
-          "if (typeof window.onNativeApiSync === 'function') { window.onNativeApiSync($liveJs, false); }"
-        if (::webView.isInitialized) {
-          webView.post { webView.evaluateJavascript(liveCall, null) }
+        .onFailure { err ->
+          if (cachedJson == null && ::webView.isInitialized) {
+            val errJs = JSONObject.quote(err.message ?: "Unable to sync servers.")
+            val errCall =
+              "if (typeof window.onNativeApiSyncError === 'function') { window.onNativeApiSyncError($errJs); }"
+            webView.post { webView.evaluateJavascript(errCall, null) }
+          }
         }
-      }.onFailure { err ->
-        if (cachedJson == null && ::webView.isInitialized) {
-          val errJs = JSONObject.quote(err.message ?: "Unable to sync servers.")
-          val errCall =
-            "if (typeof window.onNativeApiSyncError === 'function') { window.onNativeApiSyncError($errJs); }"
-          webView.post { webView.evaluateJavascript(errCall, null) }
+
+      // Sync public metadata for Premium directory + refresh membership status silently
+      runCatching { fetchPublicPremiumDirectory() }
+      val wasPremium = premiumStorage.isPremiumActiveNow()
+      PremiumRepository.refreshMembershipStatus(premiumStorage, BuildConfig.VERSION_NAME)
+        .onSuccess { status ->
+          pushPremiumStatusToWebView(status)
+          pushPremiumServersToWebView()
+          if (wasPremium && !status.isPremium) {
+            pushPremiumExpiredToWebView(status.message)
+          }
+        }
+    }
+  }
+
+  private suspend fun fetchPublicPremiumDirectory() {
+    val raw =
+      SubscriptionRepository.fetchRawText(SubscriptionRepository.API_URL + "?view=public")
+        .getOrNull()
+        ?: return
+    val el = runCatching { JsonParser.parseString(raw) }.getOrNull() ?: return
+    if (!el.isJsonObject) return
+    val servers = el.asJsonObject.get("servers")?.takeIf { it.isJsonArray }?.asJsonArray ?: return
+    val list = mutableListOf<SanitizedServerMetadata>()
+    for (item in servers) {
+      if (!item.isJsonObject) continue
+      val o = item.asJsonObject
+      val tier = runCatching { o.get("access_tier")?.asString }.getOrNull()?.lowercase() ?: "free"
+      if (tier != "premium") continue
+      val id = runCatching { o.get("id")?.asString }.getOrNull()?.trim().orEmpty()
+      if (id.isEmpty()) continue
+      list.add(
+        SanitizedServerMetadata(
+          id = id,
+          name = runCatching { o.get("name")?.asString }.getOrNull().orEmpty().ifBlank { "Premium Server" },
+          protocol = runCatching { o.get("protocol")?.asString }.getOrNull().orEmpty().ifBlank { "vless" },
+          country = runCatching { o.get("country")?.asString }.getOrNull().orEmpty().ifBlank { "Global" },
+          accessTier = "premium",
+          locked = true,
+          priority = runCatching { o.get("priority")?.asInt }.getOrNull() ?: 0,
+          recommended = (runCatching { o.get("recommended")?.asInt }.getOrNull() ?: 0) != 0,
+          tag = runCatching { o.get("tag")?.asString }.getOrNull().orEmpty(),
+          maintenance = (runCatching { o.get("maintenance")?.asInt }.getOrNull() ?: 0) != 0,
+        )
+      )
+    }
+    premiumStorage.savePublicPremiumDirectory(list)
+  }
+
+  private fun handleActivatePremiumRequest(rawKey: String) {
+    lifecycleScope.launch(Dispatchers.IO) {
+      val result =
+        PremiumRepository.activatePremiumKey(premiumStorage, rawKey, BuildConfig.VERSION_NAME)
+      pushActivationResultToWebView(result)
+      pushPremiumStatusToWebView(result.membership)
+      pushPremiumServersToWebView()
+    }
+  }
+
+  private fun handleRefreshPremiumStatusRequest() {
+    lifecycleScope.launch(Dispatchers.IO) {
+      val wasPremium = premiumStorage.isPremiumActiveNow()
+      runCatching { fetchPublicPremiumDirectory() }
+      val result =
+        PremiumRepository.refreshMembershipStatus(premiumStorage, BuildConfig.VERSION_NAME)
+      val status = result.getOrElse { premiumStorage.getMembershipStatus() }
+      pushPremiumStatusToWebView(status)
+      pushPremiumServersToWebView()
+      if (wasPremium && !status.isPremium) {
+        pushPremiumExpiredToWebView(status.message)
+      }
+    }
+  }
+
+  private fun handleConnectServerById(serverId: String) {
+    lifecycleScope.launch(Dispatchers.IO) {
+      val premiumCandidate = premiumStorage.getPublicPremiumDirectory().any { it.id == serverId }
+      val storedPremium = premiumStorage.getPremiumServerById(serverId)
+
+      if (storedPremium != null) {
+        if (!premiumStorage.isPremiumActiveNow()) {
+          val status = premiumStorage.getMembershipStatus()
+          pushPremiumStatusToWebView(status)
+          pushPremiumServersToWebView()
+          val msg = "Premium membership required or expired."
+          pushPremiumExpiredToWebView(msg)
+          runOnUiThread {
+            VpnStateHolder.setError(msg)
+            pushStateToWebView("ERROR", msg)
+          }
+          return@launch
+        }
+        handleConnectFromBridge(storedPremium, isPremium = true)
+        return@launch
+      }
+
+      if (premiumCandidate || !premiumStorage.isPremiumActiveNow()) {
+        // Attempted to connect to a Premium server without active membership, or server needs sync
+        val isPremiumNow = premiumStorage.isPremiumActiveNow()
+        if (isPremiumNow) {
+          // Try fetching latest authorized Premium servers and resolve ID
+          val synced = PremiumRepository.fetchAuthorizedPremiumServers(premiumStorage).getOrNull()
+          val matched = synced?.firstOrNull { it.id == serverId }
+          if (matched != null) {
+            handleConnectFromBridge(matched, isPremium = true)
+            return@launch
+          }
+        } else if (premiumCandidate) {
+          val msg = "This server requires an active Premium membership."
+          pushPremiumStatusToWebView(premiumStorage.getMembershipStatus())
+          runOnUiThread {
+            VpnStateHolder.setError(msg)
+            pushStateToWebView("ERROR", msg)
+          }
+          return@launch
+        }
+      }
+
+      // Check Free storage fallback
+      val freeMatch = storage.getProfilesSnapshot().firstOrNull { it.id == serverId }
+      if (freeMatch != null) {
+        handleConnectFromBridge(freeMatch, isPremium = false)
+      } else {
+        val msg = "Server configuration not found. Please refresh servers."
+        runOnUiThread {
+          VpnStateHolder.setError(msg)
+          pushStateToWebView("ERROR", msg)
         }
       }
     }
@@ -324,8 +500,34 @@ class MainActivity : ComponentActivity() {
     pingServersJob?.cancel()
     pingServersJob =
       lifecycleScope.launch(Dispatchers.IO) {
-        val targets =
-          com.hyperkhit.vpn.bridge.WebBridgeConfigParser.parsePingTargets(serversJson)
+        val directTargets = WebBridgeConfigParser.parsePingTargets(serversJson)
+        val mergedById = LinkedHashMap<String, PingTarget>()
+        for (t in directTargets) {
+          mergedById[t.id] = t
+        }
+
+        // Resolve ID-only ping requests (used for unlocked Premium servers without exposing hosts to JS)
+        if (premiumStorage.isPremiumActiveNow()) {
+          val premiumVaultById = premiumStorage.getPremiumServers().associateBy { it.id }
+          runCatching {
+            val reader = JsonReader(StringReader(serversJson.trim())).apply { isLenient = true }
+            val root = JsonParser.parseReader(reader)
+            if (root.isJsonArray) {
+              for (el in root.asJsonArray) {
+                if (!el.isJsonObject) continue
+                val id = runCatching { el.asJsonObject.get("id")?.asString }.getOrNull()?.trim().orEmpty()
+                if (id.isNotEmpty() && !mergedById.containsKey(id)) {
+                  val match = premiumVaultById[id]
+                  if (match != null && match.address.isNotBlank() && match.port in 1..65535) {
+                    mergedById[id] = PingTarget(id = id, host = match.address, port = match.port)
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        val targets = mergedById.values.toList()
         if (targets.isEmpty()) {
           if (::webView.isInitialized) {
             webView.post {
@@ -372,68 +574,92 @@ class MainActivity : ComponentActivity() {
       }
   }
 
-  private fun handleConnectFromBridge(profile: VpnProfile) {
+  private fun handleConnectFromBridge(profile: VpnProfile, isPremium: Boolean = false) {
     lifecycleScope.launch(Dispatchers.IO) {
-      runCatching {
-        storage.replaceCategoryProfiles(profile.safeCategory, listOf(profile))
-        storage.selectProfile(profile.id)
-      }
-    }
-
-    runOnUiThread {
-      pendingConnectProfile = profile
-      if (
-        !notificationPromptedThisSession &&
-          Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-          ContextCompat.checkSelfPermission(
-            this@MainActivity,
-            Manifest.permission.POST_NOTIFICATIONS,
-          ) != PackageManager.PERMISSION_GRANTED
-      ) {
-        notificationPromptedThisSession = true
-        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+      if (!isPremium) {
+        runCatching {
+          storage.replaceCategoryProfiles(profile.safeCategory, listOf(profile))
+          storage.selectProfile(profile.id)
+        }
       } else {
-        launchVpnWithPermissionCheck(profile)
+        if (!premiumStorage.isPremiumActiveNow()) {
+          val msg = "Premium membership required to connect to Premium servers."
+          runOnUiThread {
+            VpnStateHolder.notifyPremiumExpired(msg)
+            pushStateToWebView("ERROR", msg)
+          }
+          return@launch
+        }
+      }
+
+      runOnUiThread {
+        pendingConnectRequest = PendingConnectionRequest(profile, isPremium)
+        if (
+          !notificationPromptedThisSession &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+              this@MainActivity,
+              Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+          notificationPromptedThisSession = true
+          notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+          launchVpnWithPermissionCheck(profile, isPremium)
+        }
       }
     }
   }
 
-  private fun launchVpnWithPermissionCheck(profile: VpnProfile) {
+  private fun launchVpnWithPermissionCheck(profile: VpnProfile, isPremium: Boolean) {
     val prepareIntent = VpnService.prepare(this)
     if (prepareIntent != null) {
-      pendingConnectProfile = profile
+      pendingConnectRequest = PendingConnectionRequest(profile, isPremium)
       vpnPermissionLauncher.launch(prepareIntent)
     } else {
-      pendingConnectProfile = null
-      startNativeVpn(profile)
+      pendingConnectRequest = null
+      startNativeVpn(profile, isPremium)
     }
   }
 
-  private fun startNativeVpn(profile: VpnProfile) {
-    HyperKhitVpnService.start(applicationContext, profile)
+  private fun startNativeVpn(profile: VpnProfile, isPremium: Boolean) {
+    HyperKhitVpnService.start(applicationContext, profile, isPremium = isPremium)
   }
 
   private fun observeVpnStateForWebView() {
     lifecycleScope.launch {
       repeatOnLifecycle(Lifecycle.State.STARTED) {
-        combine(
-            VpnStateHolder.connectionState,
-            VpnStateHolder.lastError,
-            VpnStateHolder.activeServerName,
-            VpnStateHolder.connectedSinceMillis,
-            VpnStateHolder.trafficStats,
-          ) { state, error, serverName, connectedSince, stats ->
-            BridgeSyncSnapshot(state, error, serverName, connectedSince, stats)
-          }
-          .collect { snapshot ->
-            if (snapshot.state == ConnectionState.CONNECTED) {
-              ensureConnectedTickerRunning()
-            } else {
-              connectedTickerJob?.cancel()
-              connectedTickerJob = null
+        launch {
+          combine(
+              VpnStateHolder.connectionState,
+              VpnStateHolder.lastError,
+              VpnStateHolder.activeServerName,
+              VpnStateHolder.connectedSinceMillis,
+              VpnStateHolder.trafficStats,
+            ) { state, error, serverName, connectedSince, stats ->
+              BridgeSyncSnapshot(state, error, serverName, connectedSince, stats)
             }
-            pushSnapshot(snapshot)
+            .collect { snapshot ->
+              if (snapshot.state == ConnectionState.CONNECTED) {
+                ensureConnectedTickerRunning()
+              } else {
+                connectedTickerJob?.cancel()
+                connectedTickerJob = null
+              }
+              pushSnapshot(snapshot)
+            }
+        }
+
+        launch {
+          VpnStateHolder.premiumExpiredMessage.collect { expiredMsg ->
+            if (!expiredMsg.isNullOrBlank()) {
+              pushPremiumExpiredToWebView(expiredMsg)
+              pushPremiumStatusToWebView(premiumStorage.getMembershipStatus())
+              pushPremiumServersToWebView()
+              VpnStateHolder.clearPremiumExpired()
+            }
           }
+        }
       }
     }
   }
@@ -533,6 +759,80 @@ class MainActivity : ComponentActivity() {
         .trimIndent()
 
     webView.post { webView.evaluateJavascript(jsCall, null) }
+  }
+
+  private fun pushActivationResultToWebView(result: PremiumActivationResult) {
+    if (!::webView.isInitialized) return
+    val json =
+      JSONObject()
+        .apply {
+          put("success", result.success)
+          put("code", result.code)
+          put("message", result.message)
+          put("membership", membershipToJson(result.membership))
+        }
+        .toString()
+    val js = "if (typeof window.onPremiumActivationResult === 'function') { window.onPremiumActivationResult($json); }"
+    webView.post { webView.evaluateJavascript(js, null) }
+  }
+
+  private fun pushPremiumStatusToWebView(status: PremiumMembershipStatus) {
+    if (!::webView.isInitialized) return
+    val json = membershipToJson(status).toString()
+    val js = "if (typeof window.onPremiumStatusChanged === 'function') { window.onPremiumStatusChanged($json); }"
+    webView.post { webView.evaluateJavascript(js, null) }
+  }
+
+  private fun pushPremiumServersToWebView() {
+    if (!::webView.isInitialized) return
+    val json =
+      sanitizedMetadataToJsonArray(premiumStorage.getSanitizedPremiumMetadata()).toString()
+    val js = "if (typeof window.onPremiumServersUpdated === 'function') { window.onPremiumServersUpdated($json); }"
+    webView.post { webView.evaluateJavascript(js, null) }
+  }
+
+  private fun pushPremiumExpiredToWebView(reason: String) {
+    if (!::webView.isInitialized) return
+    val reasonJs = JSONObject.quote(reason)
+    val js = "if (typeof window.onPremiumExpired === 'function') { window.onPremiumExpired($reasonJs); }"
+    webView.post { webView.evaluateJavascript(js, null) }
+  }
+
+  private fun membershipToJson(status: PremiumMembershipStatus): JSONObject {
+    return JSONObject().apply {
+      put("deviceId", status.deviceId)
+      put("isPremium", status.isPremium)
+      put("status", status.status.wireValue)
+      put("packageName", status.packageName)
+      put("activatedAt", status.activatedAt)
+      put("expiresAt", status.expiresAt)
+      put("expiresAtEpochMs", status.expiresAtEpochMs)
+      put("remainingDays", status.remainingDays)
+      put("lastValidatedEpochMs", status.lastValidatedEpochMs)
+      put("offlineGraceHours", status.offlineGraceHours)
+      put("message", status.message)
+    }
+  }
+
+  private fun sanitizedMetadataToJsonArray(list: List<SanitizedServerMetadata>): JSONArray {
+    val arr = JSONArray()
+    for (item in list) {
+      arr.put(
+        JSONObject().apply {
+          put("id", item.id)
+          put("name", item.name)
+          put("protocol", item.protocol)
+          put("country", item.country)
+          put("access_tier", item.accessTier)
+          put("locked", item.locked)
+          put("priority", item.priority)
+          put("recommended", item.recommended)
+          put("tag", item.tag)
+          put("maintenance", item.maintenance)
+        }
+      )
+    }
+    return arr
   }
 
   private fun openExternalBrowser(url: String) {

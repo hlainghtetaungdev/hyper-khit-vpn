@@ -1,0 +1,2065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFFFFF" />
+  <title>Hyper Khit VPN</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flag-icons@7.2.3/css/flag-icons.min.css">
+  <style>
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-soft: #F1F5F9;
+      --ink: #0F172A;
+      --ink-secondary: #475569;
+      --ink-muted: #64748B;
+      --border: #E2E8F0;
+      --blue: #2563EB;
+      --blue-dark: #1D4ED8;
+      --blue-deep: #1E3A8A;
+      --blue-soft: #EFF6FF;
+      --blue-ring: rgba(37, 99, 235, 0.22);
+      --green: #059669;
+      --green-soft: #ECFDF5;
+      --amber: #D97706;
+      --amber-soft: #FFFBEB;
+      --red: #DC2626;
+      --red-soft: #FEF2F2;
+      --shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.07);
+      --shadow-blue: 0 14px 32px rgba(37, 99, 235, 0.30);
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Noto Sans Myanmar", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 14px 16px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 2px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, var(--blue) 0%, var(--blue-dark) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #FFFFFF;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.25);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      line-height: 1.1;
+      color: var(--ink);
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      color: var(--blue);
+      margin-top: 2px;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.16s ease, background-color 0.16s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn.spinning svg {
+      animation: spin 0.85s linear infinite;
+    }
+
+    .state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      white-space: nowrap;
+    }
+
+    .state-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ink-muted);
+    }
+
+    .state-pill.is-connected {
+      background: var(--green-soft);
+      border-color: rgba(5, 150, 105, 0.25);
+      color: var(--green);
+    }
+
+    .state-pill.is-connected .dot {
+      background: var(--green);
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.18);
+    }
+
+    .state-pill.is-connecting {
+      background: var(--blue-soft);
+      border-color: rgba(37, 99, 235, 0.25);
+      color: var(--blue);
+    }
+
+    .state-pill.is-connecting .dot {
+      background: var(--blue);
+      animation: pulseDot 1.1s ease-in-out infinite;
+    }
+
+    .state-pill.is-error {
+      background: var(--red-soft);
+      border-color: rgba(220, 38, 38, 0.25);
+      color: var(--red);
+    }
+
+    .state-pill.is-error .dot {
+      background: var(--red);
+    }
+
+    /* Notification Banner */
+    .notif-card {
+      background: linear-gradient(135deg, #EFF6FF 0%, #FFFFFF 100%);
+      border: 1px solid rgba(37, 99, 235, 0.24);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .notif-card.hidden {
+      display: none;
+    }
+
+    .notif-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--blue);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .notif-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .notif-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0 0 3px;
+      line-height: 1.3;
+    }
+
+    .notif-msg {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      margin: 0;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .notif-action {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: none;
+      background: var(--blue);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .notif-action.hidden {
+      display: none;
+    }
+
+    .notif-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* Hero Connect Card */
+    .hero-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 22px 18px 18px;
+      box-shadow: var(--shadow-md);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .hero-card::before {
+      content: "";
+      position: absolute;
+      inset: -60px -40px auto -40px;
+      height: 210px;
+      background: radial-gradient(circle at 50% 25%, rgba(37, 99, 235, 0.09), transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-eyebrow {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+      position: relative;
+    }
+
+    .hero-status {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      color: var(--ink);
+      margin: 0 0 18px;
+      position: relative;
+    }
+
+    .hero-status.is-connected {
+      color: var(--green);
+    }
+
+    .hero-status.is-connecting {
+      color: var(--blue);
+    }
+
+    .hero-status.is-error {
+      color: var(--red);
+    }
+
+    .power-wrap {
+      position: relative;
+      width: 158px;
+      height: 158px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+    }
+
+    .power-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px solid rgba(37, 99, 235, 0.14);
+      background: rgba(37, 99, 235, 0.04);
+      transition: transform 0.3s ease, border-color 0.3s ease, background-color 0.3s ease;
+    }
+
+    .power-ring-outer {
+      position: absolute;
+      inset: -10px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(37, 99, 235, 0.16);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .power-wrap.is-connecting .power-ring {
+      border-color: rgba(37, 99, 235, 0.55);
+      animation: pulseRing 1.4s ease-out infinite;
+    }
+
+    .power-wrap.is-connecting .power-ring-outer {
+      opacity: 1;
+      animation: spinSlow 6s linear infinite;
+    }
+
+    .power-wrap.is-connected .power-ring {
+      border-color: rgba(5, 150, 105, 0.35);
+      background: rgba(5, 150, 105, 0.06);
+    }
+
+    .power-btn {
+      position: relative;
+      width: 126px;
+      height: 126px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(155deg, #3B82F6 0%, var(--blue) 52%, var(--blue-dark) 100%);
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      box-shadow: var(--shadow-blue);
+      transition: transform 0.18s ease, box-shadow 0.25s ease, background 0.25s ease;
+    }
+
+    .power-btn:active {
+      transform: scale(0.95);
+    }
+
+    .power-wrap.is-connected .power-btn {
+      background: linear-gradient(155deg, #10B981 0%, var(--green) 58%, #047857 100%);
+      box-shadow: 0 14px 32px rgba(5, 150, 105, 0.32);
+    }
+
+    .power-wrap.is-connecting .power-btn {
+      background: linear-gradient(155deg, #2563EB 0%, #1E40AF 100%);
+    }
+
+    .power-btn-label {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    .hero-subhint {
+      font-size: 12.5px;
+      color: var(--ink-secondary);
+      min-height: 18px;
+      margin-bottom: 14px;
+      max-width: 100%;
+      word-break: break-word;
+    }
+
+    .hero-subhint.is-error {
+      color: var(--red);
+      font-weight: 600;
+    }
+
+    /* Telemetry row */
+    .stats-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .stat-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 9px 8px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--ink-muted);
+      margin-bottom: 3px;
+    }
+
+    .stat-val {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Active selected server pill inside Hero */
+    .selected-pill {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 14px;
+      background: var(--blue-soft);
+      border: 1px solid rgba(37, 99, 235, 0.22);
+      text-align: left;
+    }
+
+    .selected-pill-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .selected-pill-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .selected-flag {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+
+    .selected-meta {
+      min-width: 0;
+    }
+
+    .selected-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .selected-sub {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .proto-badge {
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      background: var(--ink);
+      color: #FFFFFF;
+      flex-shrink: 0;
+    }
+
+    .proto-badge.is-ssh {
+      background: var(--blue);
+    }
+
+    /* Ping Badge */
+    .ping-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface-soft);
+      color: var(--ink-muted);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .ping-badge.is-good {
+      background: var(--green-soft);
+      border-color: rgba(5, 150, 105, 0.25);
+      color: var(--green);
+    }
+
+    .ping-badge.is-warn {
+      background: var(--amber-soft);
+      border-color: rgba(217, 119, 6, 0.25);
+      color: var(--amber);
+    }
+
+    .ping-badge.is-bad {
+      background: var(--red-soft);
+      border-color: rgba(220, 38, 38, 0.24);
+      color: var(--red);
+    }
+
+    .ping-badge.is-measuring {
+      background: var(--blue-soft);
+      border-color: rgba(37, 99, 235, 0.22);
+      color: var(--blue);
+    }
+
+    /* Server Directory */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 2px 0;
+    }
+
+    .section-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .server-count {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-muted);
+    }
+
+    .section-tools {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      min-height: 34px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .mini-btn.active {
+      background: var(--blue-soft);
+      border-color: rgba(37, 99, 235, 0.35);
+      color: var(--blue);
+    }
+
+    .mini-btn.spinning svg {
+      animation: spin 0.85s linear infinite;
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+
+    .filter-tab {
+      flex: 1;
+      min-height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      padding: 8px 12px;
+      transition: all 0.16s ease;
+    }
+
+    .filter-tab.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 13px;
+      color: var(--ink-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 14px 0 38px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 500;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px var(--blue-ring);
+    }
+
+    .server-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .server-card {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 13px;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      text-align: left;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.16s ease, transform 0.14s ease, background-color 0.16s ease;
+    }
+
+    .server-card:active {
+      transform: scale(0.985);
+    }
+
+    .server-card.selected {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .server-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .server-flag {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: var(--surface-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      flex-shrink: 0;
+    }
+
+    .server-card.selected .server-flag {
+      background: #FFFFFF;
+    }
+
+    .server-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .server-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .server-meta {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .server-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .check-circle {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #FFFFFF;
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 800;
+      transition: all 0.15s ease;
+    }
+
+    .server-card.selected .check-circle {
+      border-color: var(--blue);
+      background: var(--blue);
+    }
+
+    .empty-state {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-md);
+      padding: 26px 16px;
+      text-align: center;
+      color: var(--ink-secondary);
+      font-size: 13px;
+    }
+
+    .retry-btn {
+      margin-top: 10px;
+      padding: 9px 16px;
+      border-radius: 11px;
+      border: none;
+      background: var(--blue);
+      color: #FFFFFF;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* Footer Links */
+    .footer-links {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    .footer-link {
+      min-height: 40px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes spinSlow {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); opacity: 0.9; }
+      70% { transform: scale(1.12); opacity: 0.15; }
+      100% { transform: scale(1.15); opacity: 0; }
+    }
+  
+    /* Hyper Khit — refreshed light interface */
+    :root {
+      --bg:#f4f6fb; --surface:#fff; --surface-soft:#f4f6fa;
+      --ink:#111b35; --ink-secondary:#47536e; --ink-muted:#66728b;
+      --border:#e3e8f2; --blue:#0000ff; --blue-dark:#2323d6;
+      --blue-deep:#17176b; --blue-soft:#eeeeff; --blue-ring:rgba(0,0,255,.13);
+      --shadow-sm:0 2px 8px #182b5710; --shadow-md:0 8px 30px #182b5710;
+      --shadow-blue:0 12px 28px #0000ff30;
+    }
+    body { background:var(--bg); }
+    button,input { font-family:inherit; }
+    button:focus-visible { outline:3px solid #8585ff; outline-offset:3px; }
+    .app-shell { max-width:540px; padding: max(18px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom)); gap:16px; }
+    .topbar { padding:2px 0 6px; }
+    .brand-mark { width:44px; height:44px; border-radius:15px; background:var(--blue); box-shadow:none; }
+    .brand-mark svg { width:25px; height:25px; }
+    .brand-title { font-size:17px; letter-spacing:-.35px; }
+    .brand-sub { font-size:10px; letter-spacing:1.5px; margin-top:4px; }
+    .icon-btn { border:1px solid var(--border); box-shadow:none; min-width:44px; min-height:44px; }
+    .state-pill { font-size:10px; padding:7px 8px; }
+    .hero-card { padding:23px 16px 16px; border-radius:28px; box-shadow:var(--shadow-md); }
+    .hero-card::before { inset:0; height:100%; background:radial-gradient(ellipse at 50% 25%,#eeeeff 0,transparent 65%); }
+    .hero-eyebrow { text-transform:uppercase; font-size:10px; font-weight:800; letter-spacing:1.7px; color:var(--ink-muted); }
+    .hero-status { font-size:27px; font-weight:800; letter-spacing:-.9px; margin:4px 0 23px; }
+    .power-wrap { width:162px; height:162px; margin:3px 0 19px; }
+    .power-ring { border:1px solid #c9c9ff; background:#e9e9ff80; }
+    .power-ring-outer { opacity:1; border:1px solid #dcdcff; inset:-9px; }
+    .power-btn { width:134px; height:134px; background:linear-gradient(145deg,#5555fc,#0000ff 75%); border:1px solid #7777ff; box-shadow:0 12px 28px #0000ff35,inset 0 1px 0 #ffffff50; gap:9px; }
+    .power-btn-label { font-size:11px; letter-spacing:1.5px; }
+    .power-wrap.is-connected .power-ring-outer { border-color:#b5e8d6; }
+    .hero-subhint { position:relative; font-size:13px; margin-bottom:20px; }
+    .stats-grid { position:relative; gap:0; border:1px solid var(--border); background:#f8f9fd; border-radius:18px; overflow:hidden; margin-bottom:14px; }
+    .stat-box { background:transparent; border:none; border-radius:0; padding:14px 4px; }
+    .stat-box+.stat-box { border-left:1px solid var(--border); }
+    .stat-label { font-size:9px; letter-spacing:.65px; line-height:1.4; }
+    .stat-val { font-size:14px; margin-top:4px; }
+    .stat-symbol { display:block; color:var(--blue); font-size:17px; font-weight:700; line-height:1; margin-bottom:7px; }
+    .selected-pill { position:relative; background:white; border:1px solid var(--border); border-radius:16px; padding:12px 10px; }
+    .selected-flag { background:var(--blue-soft); width:40px; height:40px; box-shadow:none; font-size:20px; }
+    .selected-name { font-size:14px; }
+    .selected-sub { font-size:11px; }
+    .server-panel { display:flex; flex-direction:column; gap:12px; min-width:0; }
+    .section-head { padding:4px 0 0; flex-wrap:wrap; }
+    .section-title { font-size:20px; letter-spacing:-.65px; }
+    .server-count { font-size:11px; background:#e6eaf4; padding:4px 8px; border-radius:20px; }
+    .mini-btn { min-height:40px; box-shadow:none; padding:8px 12px; border-radius:12px; }
+    .filter-bar { background:#e9edf5; padding:4px; border-radius:15px; gap:4px; }
+    .filter-tab { border:none; background:transparent; min-height:40px; color:var(--ink-secondary); border-radius:11px; }
+    .filter-tab.active { background:white; color:var(--blue); box-shadow:0 2px 5px #17295412; }
+    .search-input { height:48px; border-radius:14px; font-size:14px; }
+    .server-list { gap:9px; }
+    .server-card { padding:13px 12px; border:1px solid var(--border); border-radius:17px; box-shadow:none; min-height:72px; }
+    .server-card.selected { border:1px solid var(--blue); box-shadow:0 0 0 1px var(--blue); }
+    .server-flag { width:43px; height:43px; border-radius:13px; font-size:22px; }
+    .server-meta { font-size:11.5px; }
+    .footer-links { margin-top:4px; padding-top:16px; border-top:1px solid var(--border); }
+    .footer-link { min-height:44px; flex:1; justify-content:center; }
+    @media (min-width:850px) {
+      .app-shell { max-width:1060px; display:grid; grid-template-columns: minmax(340px,.95fr) minmax(0,1.2fr); gap:22px; padding:28px; align-items:start; }
+      .topbar,.notif-card,.footer-links { grid-column:1/-1; }
+      .hero-card { position:sticky; top:24px; padding:30px 20px 20px; }
+      .server-panel { padding:4px 0; }
+      .footer-link { flex:0 1 auto; }
+    }
+    @media (max-width:360px) {
+      .app-shell { padding-left:10px; padding-right:10px; }
+      .brand { gap:7px; } .brand-title { font-size:14px; } .brand-mark { width:36px;height:36px; }
+      .topbar-actions { gap:5px; }
+      .selected-pill-right,.server-right { gap:3px; }
+      .selected-pill { gap:6px; }
+      .server-card { padding:10px 8px; gap:5px; }
+      .server-left { gap:7px; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; }
+    }
+
+  
+    [hidden] { display:none!important; }
+    body { background:#f4f6fb; }
+    .app-shell { display:flex; max-width:560px; min-height:100dvh; gap:18px; padding-bottom:120px; }
+    .screen { display:flex; flex-direction:column; gap:16px; min-width:0; }
+    .hero-card { position:relative; top:auto; }
+    .page-intro { padding:10px 2px 2px; }
+    .eyebrow { font-size:10px; letter-spacing:2px; font-weight:800; color:var(--blue); }
+    .page-intro h1 { font-size:29px; letter-spacing:-1px; margin:6px 0; font-weight:800; }
+    .page-intro p { font-size:13px; color:var(--ink-muted); margin:0; }
+    .browse-btn { display:flex; justify-content:space-between; align-items:center; border:1px solid var(--border); background:#fff; border-radius:16px; padding:15px 18px; font-weight:700; color:var(--blue); }
+    .browse-btn svg { width:20px;height:20px; }
+    .bottom-nav { position:fixed; bottom:0; left:50%; transform:translateX(-50%); z-index:40; width:min(100%,560px); display:flex; gap:6px; background:#fff; border:1px solid var(--border); border-radius:24px 24px 0 0; box-shadow:0 -6px 35px #14204e12; padding:9px 13px max(12px,env(safe-area-inset-bottom)); }
+    .nav-item { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:4px; border:0; border-radius:16px; background:transparent; color:var(--ink-muted); padding:6px 4px; font-weight:700; font-size:11px; }
+    .nav-item.active { color:var(--blue); }
+    .nav-icon { position:relative; width:58px; height:35px; border-radius:20px; display:flex; align-items:center; justify-content:center; }
+    .nav-item.active .nav-icon { background:var(--blue-soft); }
+    #inbox-dot { width:9px; height:9px; background:#ef4444; border:2px solid white; border-radius:50%; position:absolute; top:3px; right:13px; }
+    .inbox-empty { text-align:center; padding:44px 20px; background:white; border:1px solid var(--border); border-radius:24px; }
+    .inbox-empty svg { width:54px; height:54px; color:#7878df; padding:11px; background:var(--blue-soft); border-radius:18px; }
+    .inbox-empty h2 { font-size:18px; font-weight:750; margin:18px 0 6px; }
+    .inbox-empty p { font-size:13px; color:var(--ink-muted); margin:0; }
+    .notif-card { padding:18px; border-radius:20px; }
+    .stat-symbol svg { width:18px;height:18px; }
+    .server-flag,.selected-flag { overflow:hidden; background:#f0f3fa; color:var(--blue); }
+    .flag-art { display:block; width:100%; height:100%; object-fit:cover; }
+    .flag-circle { position:relative; width:34px;height:34px; border-radius:50%; overflow:hidden; box-shadow:0 0 0 1px #14204e12; display:grid;place-items:center; }
+    .flag-circle .fi { position:absolute; inset:0; width:100%;height:100%; background-size:cover; background-position:center; }
+    .flag-fallback {font-size:23px;line-height:1;}
+    .footer-links { margin-top:auto; }
+    @media(min-width:850px){.app-shell{padding:26px 20px 120px;}.footer-link{flex:1;}}
+    .topbar-actions { gap:6px; flex-shrink:0; }
+    .topbar .icon-btn { width:40px;height:40px;min-width:40px;min-height:40px; }
+    @media(max-width:360px){.topbar .icon-btn{width:34px;height:36px;min-width:34px;min-height:36px}.topbar-actions{gap:4px}.brand-title{font-size:14px}.brand-sub{font-size:9px}}
+      .server-toolbar { display:flex; align-items:center; gap:8px; }
+    .server-toolbar .filter-bar { flex:1; min-width:0; }
+    .server-toolbar #btn-ping { flex-shrink:0; min-height:44px; }
+    .brand-title { white-space:nowrap; font-size:15px; letter-spacing:-.45px; }
+    .telegram-icon { color:#229ED9; }
+    @media(max-width:360px){.brand-title{font-size:13px}.brand-mark{width:34px;height:34px}.brand{gap:6px}.server-toolbar .filter-tab{padding:8px 6px}}
+    .brand-mark { position:relative; overflow:hidden; background:#0000ff; color:white; font-weight:900; }
+    .brand-mark img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:white; }
+    .power-btn,.power-wrap.is-connecting .power-btn,.power-wrap.is-connected .power-btn {background:linear-gradient(145deg,#428bff,#0754ed 72%,#0042c8);border-color:#5995ff;box-shadow:0 12px 28px #1459ee36,inset 0 1px 0 #ffffff50}
+    .power-wrap.is-connected .power-ring {border-color:#89b7ff;background:#e5efff}
+    .power-wrap.is-connected .power-ring-outer {border-color:#c3dbff}
+    .hero-subhint {display:flex; justify-content:center; gap:18px; margin:0 0 16px; color:#0754ed; font-size:13px}
+    .hero-subhint strong {color:var(--ink);font-variant-numeric:tabular-nums;font-weight:700}
+    .connection-detail {margin:-6px 0 12px;color:#b91c1c;font-size:12px}
+    .selected-pill {cursor:pointer;font-family:inherit}
+    .selected-pill:active {background:#eef3ff}
+    .inbox-messages {display:grid;gap:12px}
+    .message-card { background:white;border:1px solid var(--border);border-radius:20px;padding:16px;display:flex;gap:12px;box-shadow:var(--shadow-sm); }
+    .notice-icon {display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:13px;background:#eeeeff;color:#0000ff;font-size:23px;font-weight:800}
+    .message-content {min-width:0;flex:1}
+    .message-content h2,.popup-card h2 {font-size:16px;font-weight:800;margin:0 0 7px;overflow-wrap:anywhere}
+    .message-content p,.popup-card p {font-size:13px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--ink-secondary)}
+    .message-date {display:block;color:var(--ink-muted);font-size:11px;margin-bottom:8px}
+    .notice-action {display:inline-block;background:var(--blue);color:white;border:0;border-radius:12px;padding:10px 16px;font-size:13px;font-weight:700;margin-top:13px}
+    .popup-overlay {position:fixed;inset:0;z-index:100;background:#101a3b80;display:grid;place-items:center;padding:20px}
+    .popup-card {position:relative;max-width:420px;width:100%;max-height:85dvh;overflow:auto;background:white;border-radius:26px;padding:25px;text-align:center;box-shadow:0 24px 80px #111b3540}
+    .popup-card .notice-icon {margin:0 auto 14px;width:52px;height:52px;font-size:28px}
+    .popup-card h2 {font-size:21px}
+    .popup-card .notice-action,.popup-dismiss {width:100%;min-height:44px}
+    .popup-dismiss {border:0;background:transparent;color:var(--ink-muted);font-weight:700;margin-top:8px;border-radius:12px}
+    .popup-close {position:absolute;right:12px;top:10px;border:0;background:transparent;color:var(--ink-muted);font-size:27px}
+    /* VNext: component styling and remote theme */
+    :root {--accent:#0000ff;--blue:var(--accent);--blue-soft:color-mix(in srgb,var(--accent) 10%,white)}
+    .feature-panel {background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:16px;box-shadow:var(--shadow-sm);min-width:0}
+    .feature-panel h2 {font-size:16px;font-weight:800;margin:0 0 12px;color:var(--ink)}
+    .feature-panel p,.feature-note {font-size:12px;color:var(--ink-muted);line-height:1.6;margin:4px 0}
+    .feature-row {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+    .feature-actions {display:flex;gap:8px;flex-wrap:wrap}.feature-btn {background:var(--blue-soft);color:var(--blue);border:1px solid var(--border);border-radius:12px;font-size:12px;font-weight:750;padding:10px 13px;min-height:40px}
+    .feature-btn.primary {background:var(--blue);color:white;border-color:var(--blue)}
+    .feature-btn:disabled {opacity:.5;cursor:not-allowed}
+    .feature-input {width:100%;padding:11px 12px;min-height:42px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:13px}
+    .server-tools {display:grid;grid-template-columns:1fr 1fr;gap:8px}.server-tools .wide {grid-column:1/-1}
+    .server-list-item {display:flex;align-items:stretch;gap:7px}.server-list-item .server-card {flex:1;min-width:0}.fav-btn {flex:none;width:42px;border:1px solid var(--border);border-radius:13px;background:var(--surface);color:var(--ink-muted);font-size:20px}.fav-btn.on {color:#d99c00}
+    .server-label {display:inline-block;font-size:10px;font-weight:800;padding:3px 6px;border-radius:7px;background:var(--blue-soft);color:var(--blue);margin:3px 4px 0 0;max-width:130px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+    .server-label.maintenance {color:#b45309;background:#ffedd5}.server-card:disabled {opacity:.65;cursor:not-allowed}
+    .history-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+    .history-metric {border-radius:12px;background:var(--surface-soft);padding:12px;min-width:0}.history-metric small {color:var(--ink-muted);font-size:11px;display:block}.history-metric strong {font-size:15px;color:var(--ink);overflow-wrap:anywhere}
+    .history-row {border-top:1px solid var(--border);padding:11px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--ink)}
+    .history-row small {display:block;color:var(--ink-muted);margin-top:3px}
+    .settings-line {display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--border);font-size:13px;font-weight:650;color:var(--ink)}
+    .settings-line:last-child {border:0}.settings-line input {accent-color:var(--blue);width:18px;height:18px;flex:none}.settings-line select {max-width:135px}
+    #inbox-dot.notice-badge {width:auto;height:16px;border:0;right:6px;top:0;min-width:16px;line-height:16px;}
+    .notice-badge {position:absolute;min-width:15px;height:15px;padding:0 3px;border-radius:12px;background:#ef4444;color:white;top:-1px;right:7px;font-size:9px;line-height:15px;font-weight:800}
+    #maintenance-banner {background:#fff4e3;border:1px solid #f4d6aa;color:#92400e;padding:12px 14px;border-radius:15px;font-size:13px}
+    .graph {display:block;width:100%;height:120px;background:var(--surface-soft);border-radius:12px;margin:8px 0;overflow:hidden}
+    .graph-label {font-size:11px;color:var(--ink-muted)}.graph-legend {display:flex;gap:12px;font-size:11px;color:var(--ink-muted)}
+    .graph-legend span:before {content:"";display:inline-block;background:#2563eb;width:9px;height:9px;border-radius:50%;margin-right:5px}.graph-legend span+span:before {background:#10b981}
+    .no-motion *, .no-motion *:before,.no-motion *:after {animation:none!important;transition:none!important}
+    .theme-dark {--bg:#101827;--surface:#172236;--surface-soft:#223049;--ink:#eef3ff;--ink-secondary:#bac7dc;--ink-muted:#a5b4cc;--border:#30415c;--blue-soft:#263759;--blue:#8ab4ff;--blue-dark:#4878cf;--blue-deep:#c8d9ff}
+    .theme-dark body,.theme-dark .app-shell {background:var(--bg);color:var(--ink)}
+    .theme-dark .bottom-nav,.theme-dark .server-card,.theme-dark .selected-pill,.theme-dark .stat-box,.theme-dark .stats-grid,.theme-dark .icon-btn,.theme-dark .inbox-empty,.theme-dark .message-card,.theme-dark .popup-card,.theme-dark .hero-card {background:var(--surface);color:var(--ink);border-color:var(--border)}
+    .theme-dark .filter-bar,.theme-dark .server-flag,.theme-dark .selected-flag {background:var(--surface-soft)}
+    .theme-dark .filter-tab.active {background:var(--surface);color:var(--blue)}
+    .theme-dark .hero-card::before {background:radial-gradient(ellipse at 50% 25%,#30496f 0,transparent 65%)}
+    .theme-dark .notice-action,.theme-dark .feature-btn.primary {background:#2160cf;color:white}
+    .theme-dark .power-ring {background:#213656;border-color:#496991}
+    .theme-dark .power-ring-outer {border-color:#496991}.theme-dark .hero-status.is-connected {color:#53dbaf}
+    .power-btn,.power-wrap.is-connecting .power-btn,.power-wrap.is-connected .power-btn {background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 65%,white),var(--accent) 72%);border-color:color-mix(in srgb,var(--accent) 70%,white)}
+    @media(max-width:380px){.server-tools{gap:5px}.server-list-item{gap:4px}.fav-btn{width:33px}.nav-icon{width:44px}.feature-panel{padding:13px}}
+
+    /* Connection state — fixed blue / green / red, independent of theme. */
+    .power-btn,
+    .power-wrap.is-connecting .power-btn {
+      background:linear-gradient(145deg,#428bff,#0754ed 72%,#0042c8);
+      border-color:#5995ff;
+      box-shadow:0 12px 28px #1459ee36,inset 0 1px 0 #ffffff50;
+    }
+    .power-wrap.is-connected .power-btn {
+      background:linear-gradient(145deg,#34d399,#059669 72%,#047857);
+      border-color:#34d399;
+      box-shadow:0 12px 28px #05966945,inset 0 1px 0 #ffffff50;
+    }
+    .power-wrap.is-error .power-btn {
+      background:linear-gradient(145deg,#f87171,#dc2626 72%,#b91c1c);
+      border-color:#f87171;
+      box-shadow:0 12px 28px #dc262645,inset 0 1px 0 #ffffff50;
+    }
+    .power-wrap.is-connected .power-ring {background:#10b9811a;border-color:#10b98166;}
+    .power-wrap.is-connected .power-ring-outer {border-color:#10b98145;}
+    .power-wrap.is-error .power-ring {background:#ef44441a;border-color:#ef444466;}
+    .power-wrap.is-error .power-ring-outer {border-color:#ef444445;}
+    .theme-dark .power-wrap.is-connected .power-ring {background:#10b98126;border-color:#34d39980;}
+    .theme-dark .power-wrap.is-error .power-ring {background:#ef444426;border-color:#f8717180;}
+    .theme-dark .hero-status.is-error {color:#fca5a5;}
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true"><span>HK</span><img src="logo.png" alt="" onerror="this.hidden=true"></div>
+        <div>
+          <div class="brand-title">HYPER KHIT VPN</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-sync" class="icon-btn" type="button" aria-label="Refresh Servers">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+            <path d="M16 16h5v5"></path>
+          </svg>
+        </button>
+        <button id="btn-website" class="icon-btn" type="button" aria-label="Website" title="Website"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg></button>
+        <button id="btn-telegram" class="icon-btn telegram-icon" type="button" aria-label="Telegram" title="Telegram"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M21.8 3.5 18.5 20c-.2 1.1-.9 1.4-1.8.9l-5.1-3.8-2.5 2.4c-.3.3-.5.5-1 .5l.4-5.2 9.5-8.6c.4-.4-.1-.5-.6-.2L5.6 13.4.5 11.8c-1.1-.4-1.1-1.1.2-1.6l20-7.7c.9-.3 1.7.2 1.1 1z" transform="translate(1 0) scale(.94)"/></svg></button>
+      </div>
+    </header>
+
+    <div id="maintenance-banner" role="status" hidden></div>
+    <section id="screen-home" class="screen active" aria-label="Home">
+    <section class="hero-card">
+      <div class="hero-eyebrow" data-i18n="tunnel">Tunnel Protection</div>
+      <h1 id="hero-status" class="hero-status">Unprotected</h1>
+
+      <div id="power-wrap" class="power-wrap">
+        <div class="power-ring-outer"></div>
+        <div class="power-ring"></div>
+        <button id="btn-connect" class="power-btn" type="button" aria-label="Connect or Disconnect VPN">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+            <line x1="12" y1="2" x2="12" y2="12"></line>
+          </svg>
+          <span id="power-btn-label" class="power-btn-label">CONNECT</span>
+        </button>
+      </div>
+
+      <div id="hero-subhint" class="hero-subhint"><span>↓ <strong id="live-down">0 B/s</strong></span><span>↑ <strong id="live-up">0 B/s</strong></span></div>
+      <p id="connection-detail" class="connection-detail" role="status" hidden></p>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div class="stat-label" data-i18n="session">Session</div>
+          <div id="stat-timer" class="stat-val">00:00</div>
+        </div>
+        <div class="stat-box">
+          <span class="stat-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v14m-5-5 5 5 5-5M4 21h16"/></svg></span><div class="stat-label" data-i18n="download">Download</div>
+          <div id="stat-down" class="stat-val">0 B</div>
+        </div>
+        <div class="stat-box">
+          <span class="stat-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17V3m-5 5 5-5 5 5M4 21h16"/></svg></span><div class="stat-label" data-i18n="upload">Upload</div>
+          <div id="stat-up" class="stat-val">0 B</div>
+        </div>
+      </div>
+
+      <button id="selected-server-ping" class="selected-pill" type="button" title="Tap to test selected server latency" aria-label="Test selected server latency">
+        <div class="selected-pill-left">
+          <div id="selected-flag" class="selected-flag">🌐</div>
+          <div class="selected-meta">
+            <div id="selected-name" class="selected-name">Loading servers...</div>
+            <div id="selected-sub" class="selected-sub">Select a server in the Server tab</div>
+          </div>
+        </div>
+        <div class="selected-pill-right">
+          <span id="selected-ping" class="ping-badge">--</span>
+          <span id="selected-proto" class="proto-badge">--</span>
+        </div>
+      </button>
+    </section>
+    <div class="feature-actions"><button id="smart-now" class="feature-btn primary" type="button" data-i18n="smart">Smart Connect</button><button id="reconnect-now" class="feature-btn" type="button" data-i18n="reconnect">Quick Reconnect</button></div>
+    <section id="live-graph-panel" class="feature-panel"><div class="feature-row"><h2 data-i18n="traffic">Live traffic</h2><span class="graph-label" id="graph-scale">0 B/s</span></div><svg id="traffic-graph" class="graph" viewBox="0 0 320 120" preserveAspectRatio="none" role="img" aria-label="Live download and upload speeds"><g stroke="#aab3c4" opacity=".24"><path d="M0 20H320M0 50H320M0 80H320M0 110H320"/></g><polyline id="graph-down" fill="none" stroke="#2563eb" stroke-width="2.4"/><polyline id="graph-up" fill="none" stroke="#10b981" stroke-width="2.4"/></svg><div class="graph-legend"><span>Download</span><span>Upload</span></div></section>
+    <section id="last-panel" class="feature-panel"><h2 data-i18n="last">Last connected server</h2><div id="last-server" class="feature-note">No connection recorded yet.</div></section>
+    </section>
+    <section id="screen-servers" class="screen server-panel" aria-label="Server selection" hidden>
+    <div class="server-toolbar">
+      <div class="filter-bar" role="tablist" aria-label="Server Protocol Filter">
+      <button class="filter-tab active" type="button" data-filter="v2ray">All Sim &amp; Wifi</button>
+      <button class="filter-tab" type="button" data-filter="ssh">MEC</button>
+    </div>
+      <button id="btn-ping" class="mini-btn" type="button" aria-label="Test server ping">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"></path>
+          </svg>
+          <span>Ping</span>
+        </button>
+    </div>
+
+    <div class="server-tools"><input id="server-search" class="feature-input wide" type="search" placeholder="Search servers" aria-label="Search servers"><select id="country-filter" class="feature-input" aria-label="Country"><option value="">All countries</option></select><select id="server-sort" class="feature-input" aria-label="Sort"><option value="ping">Fastest ping</option><option value="priority">Recommended / priority</option><option value="recent">Recently used</option><option value="name">Name</option></select><label id="favorites-filter-wrap" class="feature-note"><input id="favorites-filter" type="checkbox"> <span data-i18n="fav">Favorites only</span></label><span id="server-count-label" class="feature-note"></span></div>
+    <section id="server-list" class="server-list" aria-live="polite"></section>
+
+    </section>
+
+    <section id="screen-inbox" class="screen" aria-label="Inbox" hidden>
+      <select id="notice-category" class="feature-input" aria-label="Notification category"><option value="">All categories</option></select>
+      <div id="inbox-messages" class="inbox-messages" aria-live="polite"></div>
+      <div id="inbox-empty" class="inbox-empty"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16l2 11v5H2v-5z"/><path d="M2 15h6l2 3h4l2-3h6"/></svg><h2>You're all caught up</h2><p>New announcements will appear here.</p></div>
+    </section>
+<section id="screen-settings" class="screen" aria-label="Settings" hidden>
+ <section class="feature-panel"><h2 data-i18n="connection">Connection</h2>
+ <label class="settings-line" id="pref-smart-row"><span data-i18n="smart">Smart Connect</span><input id="pref-smart" type="checkbox"></label>
+ <label class="settings-line" id="pref-autoConnect-row"><span data-i18n="autoConnect">Auto Connect on UI launch</span><input id="pref-autoConnect" type="checkbox"></label>
+ <label class="settings-line" id="pref-autoPing-row"><span data-i18n="autoPing">Auto Ping</span><input id="pref-autoPing" type="checkbox"></label>
+ <label class="settings-line" id="pref-interval-row"><span data-i18n="interval">Ping interval</span><select id="pref-interval" class="feature-input"><option value="30">30 sec</option><option value="60">1 min</option><option value="180">3 min</option><option value="300">5 min</option></select></label>
+ </section>
+ <section class="feature-panel"><h2 data-i18n="appearance">Appearance</h2>
+ <label class="settings-line"><span data-i18n="theme">Theme</span><select id="pref-theme" class="feature-input"><option value="default">Admin default</option><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
+ <label class="settings-line"><span data-i18n="language">Language</span><select id="pref-lang" class="feature-input"><option value="en">English</option><option value="my">မြန်မာ</option></select></label>
+ <label class="settings-line"><span data-i18n="animation">Animations</span><input id="pref-motion" type="checkbox"></label>
+ <label class="settings-line"><span data-i18n="notices">In-app notifications</span><input id="pref-notices" type="checkbox"></label></section>
+ <section id="usage-panel" class="feature-panel"><div class="feature-row"><h2 data-i18n="usage">Data usage</h2><select id="usage-period" class="feature-input" style="width:auto"><option value="day">Today</option><option value="week">This week</option><option value="month">This month</option><option value="all">All recorded</option></select></div>
+ <div class="history-grid"><div class="history-metric"><small>Download</small><strong id="history-down">0 B</strong></div><div class="history-metric"><small>Upload</small><strong id="history-up">0 B</strong></div><div class="history-metric"><small>Connected time</small><strong id="history-time">00:00</strong></div><div class="history-metric"><small>Sessions</small><strong id="history-count">0</strong></div></div>
+ <svg id="usage-graph" class="graph" viewBox="0 0 320 120" role="img" aria-label="Recorded data usage by day"></svg><div class="graph-legend"><span>Download</span><span>Upload</span></div>
+ <h2 style="margin-top:17px" data-i18n="serverUsage">Server usage</h2><div id="server-usage"></div><button id="clear-history" class="feature-btn" type="button" data-i18n="clearUsage">Clear usage</button></section>
+</section>
+<div id="popup-overlay" class="popup-overlay" hidden>
+  <section class="popup-card" role="dialog" aria-modal="true" aria-labelledby="popup-title">
+    <button id="popup-close" class="popup-close" type="button" aria-label="Close announcement">×</button>
+    <span class="notice-icon" aria-hidden="true">✦</span>
+    <h2 id="popup-title"></h2><p id="popup-message"></p>
+    <button id="popup-action" class="notice-action" type="button" hidden></button>
+    <button id="popup-dismiss" class="popup-dismiss" type="button">Dismiss</button>
+  </section>
+</div>
+<nav class="bottom-nav d-flex" aria-label="Main navigation"><button type="button" data-screen="home" class="nav-item active" aria-current="page"><span class="nav-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg></span><span>Home</span></button><button type="button" data-screen="servers" class="nav-item " aria-current="false"><span class="nav-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/></svg></span><span>Server</span></button><button type="button" data-screen="inbox" class="nav-item " aria-current="false"><span class="nav-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16l2 11v5H2v-5z"/><path d="M2 15h6l2 3h4l2-3h6"/></svg><span id="inbox-dot" class="notice-badge" hidden></span></span><span>Inbox</span></button><button type="button" data-screen="settings" class="nav-item" aria-current="false"><span class="nav-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg></span><span data-i18n="settings">Settings</span></button></nav>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const API_URL = "https://hyperkhitvpn.hlainghtetaung.com/api.php";
+      const PUBLIC_URL = API_URL + "?view=public";
+      const CACHE_STORAGE_KEY = "hyperkhit_decoded_api_cache_v1";
+      const SELECTED_ID_STORAGE_KEY = "hyperkhit_selected_server_id_v1";
+
+      const DEFAULT_REMOTE = {website_url:"https://www.hyperkhit.com",telegram_url:"https://t.me/hlainghtetaung",support_url:"https://t.me/hlainghtetaung",apk_url:"",privacy_url:"",terms_url:"",app_version_label:"1.0",about_text:"Hyper Khit VPN",accent:"#0000ff",theme:"light",maintenance:"0",maintenance_text:"Service maintenance",feature_smart:"1",feature_auto_connect:"1",feature_auto_ping:"1",feature_graph:"1",feature_history:"1",feature_favorites:"1",feature_inbox:"1",feature_popup:"1",feature_settings:"1"};
+      const WEB_KEY="hk_web_vnext_", defaultPrefs={smart:false,autoConnect:false,autoPing:true,interval:"60",theme:"default",lang:"en",motion:true,notices:true};
+      function loadJson(key,fallback){try {const parsed=JSON.parse(safeLocalGet(WEB_KEY+key));return parsed??fallback;}catch(_){return fallback;}}
+      function saveJson(key,value){safeLocalSet(WEB_KEY+key,JSON.stringify(value));}
+      let prefs={...defaultPrefs,...loadJson("prefs",{})};
+      let favorites=new Set(loadJson("favorites",[])), recent=loadJson("recent",{}), history=loadJson("history",{sessions:[],days:{}}), lastSession=loadJson("lastSession",null);
+      let remote={...DEFAULT_REMOTE,...loadJson("remote",{})}, publicRows=null, nativeReady=false, autoDone=false, smartPending=false, pingTimer=null, graphSamples=[], lastGraphAt=0, lastHistorySave=0, lastDirectorySig="";
+      const byId=id=>document.getElementById(id);
+      const enabled=key=>String(remote["feature_"+key])!=="0";
+      const maintenance=()=>String(remote.maintenance)==="1";
+      const available=s=>s&&!s.metadataOnly&&!s.maintenance&&!maintenance()&&(publicRows===null||publicRows.has(s.id)&&!publicRows.get(s.id).maintenance);
+      const COUNTRY_FLAGS = {
+        singapore: "🇸🇬", sg: "🇸🇬",
+        thailand: "🇹🇭", th: "🇹🇭", bangkok: "🇹🇭",
+        japan: "🇯🇵", jp: "🇯🇵", tokyo: "🇯🇵", osaka: "🇯🇵",
+        "united states": "🇺🇸", usa: "🇺🇸", us: "🇺🇸",
+        germany: "🇩🇪", de: "🇩🇪", frankfurt: "🇩🇪",
+        "united kingdom": "🇬🇧", uk: "🇬🇧", gb: "🇬🇧", london: "🇬🇧",
+        korea: "🇰🇷", kr: "🇰🇷", seoul: "🇰🇷",
+        "hong kong": "🇭🇰", hk: "🇭🇰",
+        indonesia: "🇮🇩", id: "🇮🇩",
+        malaysia: "🇲🇾", my: "🇲🇾",
+        vietnam: "🇻🇳", vn: "🇻🇳",
+        india: "🇮🇳", in: "🇮🇳",
+        myanmar: "🇲🇲", mm: "🇲🇲", mec: "📡"
+      };
+
+      const state = {
+        vpnState: "DISCONNECTED",
+        vpnMessage: "Select a server and tap Connect",
+        servers: [],
+        pingMap: {},
+        isPinging: false,
+        inbox: [], popup: null, popupShown: new Set(), noticeLoaded: false, currentScreen: "home",
+        totalDownload: 0, totalUpload: 0, exactDownload: false, exactUpload: false,
+        previousDuration: 0, previousTime: 0, pingTimeout: null,
+        selectedServerId: safeLocalGet(SELECTED_ID_STORAGE_KEY) || "",
+        filter: "v2ray",
+        lastDecodedJson: "",
+        lastPingSignature: "",
+        isSyncing: false,
+        durationSeconds: 0,
+        downloadBps: 0,
+        uploadBps: 0
+      };
+
+      const el = {
+        btnSync: document.getElementById("btn-sync"),
+        heroStatus: document.getElementById("hero-status"),
+        powerWrap: document.getElementById("power-wrap"),
+        btnConnect: document.getElementById("btn-connect"),
+        powerBtnLabel: document.getElementById("power-btn-label"),
+        heroSubhint: document.getElementById("hero-subhint"),
+        statTimer: document.getElementById("stat-timer"),
+        statDown: document.getElementById("stat-down"),
+        statUp: document.getElementById("stat-up"),
+        selectedFlag: document.getElementById("selected-flag"),
+        selectedName: document.getElementById("selected-name"),
+        selectedSub: document.getElementById("selected-sub"),
+        selectedPing: document.getElementById("selected-ping"),
+        selectedProto: document.getElementById("selected-proto"),
+        btnPing: document.getElementById("btn-ping"),
+        serverList: document.getElementById("server-list"),
+        btnWebsite: document.getElementById("btn-website"),
+        filterTabs: Array.prototype.slice.call(document.querySelectorAll(".filter-tab"))
+      };
+
+      function safeLocalGet(key) {
+        try { return localStorage.getItem(key); } catch (_) { return null; }
+      }
+
+      function safeLocalSet(key, val) {
+        try { localStorage.setItem(key, val); } catch (_) {}
+      }
+
+      function isSafeExternalUrl(raw) {
+        if (!raw || typeof raw !== "string") return "";
+        const trimmed = raw.trim();
+        try {
+          const parsed = new URL(trimmed);
+          const proto = parsed.protocol.toLowerCase();
+          if (proto === "http:" || proto === "https:" || proto === "tg:") {
+            return trimmed;
+          }
+        } catch (_) {
+          if (trimmed.toLowerCase().startsWith("tg://")) {
+            return trimmed;
+          }
+        }
+        return "";
+      }
+
+      function openExternal(rawUrl) {
+        const safeUrl = isSafeExternalUrl(rawUrl);
+        if (!safeUrl) return;
+        if (window.AndroidBridge && typeof window.AndroidBridge.openExternalUrl === "function") {
+          window.AndroidBridge.openExternalUrl(safeUrl);
+        } else {
+          window.open(safeUrl, "_blank", "noopener,noreferrer");
+        }
+      }
+
+      function parseIsActive(val) {
+        if (val === true || val === 1) return true;
+        if (typeof val === "string") {
+          const lower = val.trim().toLowerCase();
+          return lower === "1" || lower === "true" || lower === "yes";
+        }
+        return false;
+      }
+
+      function resolveFlag(server) {
+        const names = Object.keys(COUNTRY_FLAGS).sort((a,b)=>b.length-a.length);
+        const country = String(server.country || "").toLowerCase().trim();
+        const name = String(server.name || "").toLowerCase();
+        const hay = country + " " + name;
+        for (const key of names) {
+          if (key === "mec") continue;
+          if (country === key || hay.split(/[^a-z]+/).includes(key) || (key.length > 3 && hay.includes(key))) return COUNTRY_FLAGS[key];
+        }
+        return server.protocol === "ssh" ? "🇲🇲" : "🌐";
+      }
+      function paintFlag(target, server) {
+        const emoji = server ? resolveFlag(server) : "🌐";
+        if (target.dataset.flag === emoji) return;
+        target.dataset.flag = emoji;
+        target.textContent = "";
+        const codes = Array.from(emoji).map(c=>c.codePointAt(0));
+        if(codes.length===2 && codes.every(n=>n>=127462 && n<=127487)) {
+          const cc = codes.map(n=>String.fromCharCode(n-127462+97)).join("");
+          const circle = document.createElement("span");
+          circle.className = "flag-circle";
+          const fallback = document.createElement("span");
+          fallback.className = "flag-fallback"; fallback.textContent = emoji;
+          const icon = document.createElement("span");
+          icon.className = "fi fi-"+cc+" fis";
+          icon.setAttribute("aria-hidden","true");
+          circle.append(fallback,icon); target.appendChild(circle);
+        } else {
+          target.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18"/></svg>';
+        }
+      }
+
+      function normalizeServer(raw, index, metadataOnly = false) {
+        if (!raw || typeof raw !== "object") return null;
+        const protocol = String(raw.protocol || "").trim().toLowerCase();
+        const rawUri = String(raw.raw_uri || raw.rawLink || raw.uri || raw.link || "").trim();
+        const isSsh = protocol === "ssh" || protocol === "ssh-payload" || protocol === "mec ssh";
+        if (!metadataOnly && !isSsh && !rawUri) return null;
+        if (!metadataOnly && isSsh && (!raw.host || !raw.username || !raw.payload)) return null;
+
+        const id = raw.id !== undefined && raw.id !== null && String(raw.id).trim() !== ""
+          ? String(raw.id).trim()
+          : (isSsh ? "ssh_" + index : "v2_" + index);
+
+        return {
+          id: id,
+          name: String(raw.name || (isSsh ? "MEC Server " + (index + 1) : "Server " + (index + 1))).trim(),
+          protocol: isSsh ? "ssh" : (protocol || detectSchemeProtocol(rawUri)),
+          country: String(raw.country || (isSsh ? "MEC" : "Global")).trim(),
+          metadataOnly, priority:Number(raw.priority)||0, recommended:parseIsActive(raw.recommended), tag:String(raw.tag||""), maintenance:parseIsActive(raw.maintenance),
+          raw_uri: rawUri,
+          host: String(raw.host || "").trim(),
+          port: Number(raw.port || 80),
+          username: String(raw.username || "").trim(),
+          password: String(raw.password || ""),
+          payload: String(raw.payload || "")
+        };
+      }
+
+      function detectSchemeProtocol(uri) {
+        const lower = String(uri || "").toLowerCase();
+        if (lower.startsWith("vless://")) return "vless";
+        if (lower.startsWith("vmess://")) return "vmess";
+        if (lower.startsWith("trojan://")) return "trojan";
+        if (lower.startsWith("ss://")) return "ss";
+        return "v2ray";
+      }
+
+      function applyPingBadge(badgeEl, pingValue) {
+        badgeEl.classList.remove("is-good", "is-warn", "is-bad", "is-measuring");
+        if (pingValue === "measuring") {
+          badgeEl.classList.add("is-measuring");
+          badgeEl.textContent = "...";
+          return;
+        }
+        if (typeof pingValue === "number") {
+          if (pingValue > 0) {
+            badgeEl.textContent = Math.round(pingValue) + " ms";
+            if (pingValue <= 150) {
+              badgeEl.classList.add("is-good");
+            } else if (pingValue <= 320) {
+              badgeEl.classList.add("is-warn");
+            } else {
+              badgeEl.classList.add("is-bad");
+            }
+            return;
+          }
+          if (pingValue === -1) {
+            badgeEl.classList.add("is-bad");
+            badgeEl.textContent = "Timeout";
+            return;
+          }
+        }
+        badgeEl.textContent = pingValue === "unsupported" ? "App only" : "--";
+      }
+
+      function pingServers(servers, force) {
+        if (!servers.length || state.isPinging) return;
+        if (!window.AndroidBridge || typeof window.AndroidBridge.pingServers !== "function") {
+          for (const server of servers) state.pingMap[server.id] = "unsupported";
+          renderHeroAndStatus(); renderServerList(); return;
+        }
+        const usable = servers.filter(s => available(s));
+        if (!usable.length) return;
+        const sig = usable.map(s => s.id).join(",");
+        if (!force && sig === state.lastPingSignature && Object.keys(state.pingMap).length) return;
+        state.lastPingSignature = sig;
+        state.isPinging = true;
+        el.btnPing.classList.add("spinning");
+        const targets = usable.map(s => {
+          state.pingMap[s.id] = "measuring";
+          return s.protocol === "ssh" ? {id:s.id,host:s.host,port:s.port} : {id:s.id,raw_uri:s.raw_uri};
+        });
+        renderHeroAndStatus(); renderServerList();
+        clearTimeout(state.pingTimeout);
+        state.pingTimeout = setTimeout(() => window.onServerPingsComplete(), Math.min(300000,Math.max(30000,Math.ceil(usable.length/6)*3500+5000)));
+        try { window.AndroidBridge.pingServers(JSON.stringify(targets)); }
+        catch (_) { window.onServerPingsComplete(); }
+      }
+      function pingAllServers(force) { pingServers(state.servers, force); }
+      function applyDecodedJson(decodedJson, fromCache) {
+        if (!decodedJson || typeof decodedJson !== "string") return false;
+        const trimmed = decodedJson.trim();
+        if (!trimmed) return false;
+        if (trimmed === state.lastDecodedJson && state.servers.length > 0) {
+          return true;
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(trimmed);
+        } catch (_) {
+          return false;
+        }
+        if (!parsed || typeof parsed !== "object") return false;
+
+        const rawServers = Array.isArray(parsed.servers) ? parsed.servers : [];
+        const normalized = [];
+        for (let i = 0; i < rawServers.length; i++) {
+          const item = normalizeServer(rawServers[i], i);
+          if (item) normalized.push(item);
+        }
+
+        state.lastDecodedJson = trimmed;
+        state.servers = normalized;
+        if (parsed.settings && !fromCache) applyRemote(parsed.settings);
+        mergeMetadata();
+        nativeReady=true;
+        // Native cache owns decoded credentials; never persist them in WebView storage.
+        if (!state.noticeLoaded) applyNotices(parsed, !fromCache);
+
+        const exists = state.servers.some(function (s) { return s.id === state.selectedServerId; });
+        if (!exists && state.servers.length > 0) {
+          state.selectedServerId = state.servers[0].id;
+          safeLocalSet(SELECTED_ID_STORAGE_KEY, state.selectedServerId);
+        }
+
+        renderAll();
+        if (prefs.autoPing && enabled("auto_ping") && !smartPending) pingAllServers(!fromCache);
+        if (!fromCache) maybeAutoConnect();
+        return true;
+      }
+
+      function getSelectedServer() {
+        for (let i = 0; i < state.servers.length; i++) {
+          if (state.servers[i].id === state.selectedServerId) return state.servers[i];
+        }
+        return state.servers.length > 0 ? state.servers[0] : null;
+      }
+
+      function pingSortScore(server) {
+        const val = state.pingMap[server.id];
+        if (typeof val === "number" && Number.isFinite(val) && val > 0) return val;
+        if (val === "measuring") return Number.MAX_SAFE_INTEGER - 2;
+        if (val === -1) return Number.MAX_SAFE_INTEGER;
+        return Number.MAX_SAFE_INTEGER - 1;
+      }
+
+      function getFilteredServers() {
+        const q=(byId("server-search")?.value||"").trim().toLowerCase(), country=byId("country-filter")?.value||"", fav=enabled("favorites")&&byId("favorites-filter")?.checked;
+        const list=state.servers.filter(s=>(state.filter==="ssh") === (s.protocol==="ssh") && (!country||s.country===country) && (!q||(s.name+" "+s.country+" "+s.protocol+" "+s.tag).toLowerCase().includes(q)) && (!fav||favorites.has(s.id)));
+        const sort=byId("server-sort")?.value||"ping";
+        return list.sort((a,b)=>Number(a.maintenance)-Number(b.maintenance)||(sort==="priority"?Number(b.recommended)-Number(a.recommended)||b.priority-a.priority:sort==="recent"?(recent[b.id]||0)-(recent[a.id]||0):sort==="name"?a.name.localeCompare(b.name):pingSortScore(a)-pingSortScore(b))||b.priority-a.priority);
+      }
+      function formatDuration(totalSeconds) {
+        const sec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        const pad2 = function (n) { return n < 10 ? "0" + n : String(n); };
+        return h > 0 ? pad2(h) + ":" + pad2(m) + ":" + pad2(s) : pad2(m) + ":" + pad2(s);
+      }
+
+      function formatSpeed(bps) {
+        const val = Math.max(0, Number(bps) || 0);
+        if (val < 1024) return Math.round(val) + " B/s";
+        if (val < 1024 * 1024) return (val / 1024).toFixed(1) + " KB/s";
+        return (val / (1024 * 1024)).toFixed(2) + " MB/s";
+      }
+
+      function formatBytes(bytes) {
+        const val = Math.max(0, Number(bytes) || 0);
+        if (val < 1024) return Math.round(val) + " B";
+        if (val < 1024 ** 2) return (val / 1024).toFixed(1) + " KB";
+        if (val < 1024 ** 3) return (val / 1024 ** 2).toFixed(2) + " MB";
+        return (val / 1024 ** 3).toFixed(2) + " GB";
+      }
+      function noticeKey(n) { return String(n.id || n.title || "") + ":" + String(n.updated_at || n.created_at || n.message || ""); }
+      function noticeVisible(n) {
+        if(!n||!parseIsActive(n.is_active))return false;
+        const parse=v=>v?Date.parse(String(v).replace(" ","T")+"+06:30"):NaN;
+        const start=parse(n.starts_at),end=parse(n.expires_at),now=Date.now();
+        return (!Number.isFinite(start)||now>=start)&&(!Number.isFinite(end)||now<end);
+      }
+      function applyNotices(data, fresh) {
+        if (Array.isArray(data.inbox)) state.inbox = data.inbox.filter(noticeVisible);
+        else if (noticeVisible(data.notification)) state.inbox = [data.notification];
+        else state.inbox = [];
+        state.popup = noticeVisible(data.popup) ? data.popup : null;
+        if (fresh) state.noticeLoaded = true;
+        renderNotification();
+      }
+      function markRead() {
+        for (const n of state.inbox) safeLocalSet("hk_read_" + noticeKey(n), "1");
+      }
+      function closePopup() {
+        document.getElementById("popup-overlay").hidden = true;
+      }
+      function renderNotification() {
+        const list = document.getElementById("inbox-messages");
+        list.replaceChildren();
+        const category=byId("notice-category");
+        const visible=state.inbox.filter(noticeVisible);
+        populateSelect(category,[...new Set(visible.map(n=>n.category||"General"))],"All categories");
+        const messages=visible.filter(n=>!category.value||(n.category||"General")===category.value);
+        if (state.currentScreen === "inbox") markRead();
+        document.getElementById("inbox-empty").hidden = messages.length > 0;
+        const unread=visible.filter(n=>!safeLocalGet("hk_read_"+noticeKey(n))).length;
+        const dot=byId("inbox-dot");dot.hidden=!unread||!prefs.notices||!enabled("inbox");dot.textContent=unread>99?"99+":String(unread);
+        for (const n of messages) {
+          const card = document.createElement("article"); card.className = "message-card";
+          const icon = document.createElement("span"); icon.className = "notice-icon"; icon.textContent = "✦"; icon.setAttribute("aria-hidden","true");
+          const body = document.createElement("div"); body.className = "message-content";
+          const title = document.createElement("h2"); title.textContent = n.title || "Announcement";
+          const date = document.createElement("span"); date.className = "message-date"; date.textContent = (n.category||"General")+" · "+(n.created_at || n.updated_at || ""); date.hidden = !date.textContent;
+          const message = document.createElement("p"); message.textContent = n.message || "";
+          body.append(title,date,message);
+          const url = isSafeExternalUrl(n.action_url);
+          if (url) { const button = document.createElement("button"); button.type = "button"; button.className = "notice-action"; button.textContent = n.action_label || "Open Link"; button.onclick = () => openExternal(url); body.append(button); }
+          card.append(icon,body); list.append(card);
+        }
+        const n = state.popup;
+        const overlay = document.getElementById("popup-overlay");
+        if (!noticeVisible(n) || !prefs.notices || !enabled("popup")) { closePopup(); return; }
+        const key = noticeKey(n);
+        if (state.popupShown.has(key) || (n.frequency !== "launch" && safeLocalGet("hk_popup_" + key))) return;
+        if (!state.noticeLoaded) return;
+        state.popupShown.add(key);
+        if (n.frequency !== "launch") safeLocalSet("hk_popup_" + key,"1");
+        document.getElementById("popup-title").textContent = n.title || "Announcement";
+        document.getElementById("popup-message").textContent = n.message || "";
+        const button = document.getElementById("popup-action");
+        const url = isSafeExternalUrl(n.action_url);
+        button.hidden = !url; button.textContent = n.action_label || "Open Link";
+        button.onclick = () => { openExternal(url); closePopup(); };
+        overlay.hidden = false;
+        document.getElementById("popup-close").focus();
+      }
+      function renderHeroAndStatus() {
+        const s = state.vpnState;
+        byId("smart-now").disabled=maintenance()||s==="CONNECTED"||s==="CONNECTING"||smartPending;
+        byId("reconnect-now").disabled=maintenance()||s!=="CONNECTED";
+        el.btnConnect.disabled=maintenance()&&s!=="CONNECTED"&&s!=="CONNECTING";
+        el.heroStatus.classList.remove("is-connected", "is-connecting", "is-error");
+        el.powerWrap.classList.remove("is-connected", "is-connecting", "is-error");
+        el.heroSubhint.classList.remove("is-error");
+
+        if (s === "CONNECTED") {
+          el.heroStatus.classList.add("is-connected");
+          el.heroStatus.textContent = "Protected";
+          el.powerWrap.classList.add("is-connected");
+          el.powerBtnLabel.textContent = "DISCONNECT";
+        } else if (s === "CONNECTING") {
+          el.heroStatus.classList.add("is-connecting");
+          el.heroStatus.textContent = "Connecting...";
+          el.powerWrap.classList.add("is-connecting");
+          el.powerBtnLabel.textContent = "CANCEL";
+        } else if (s === "ERROR") {
+          el.heroStatus.classList.add("is-error");
+          el.powerWrap.classList.add("is-error");
+          el.heroStatus.textContent = "Connection Error";
+          el.powerBtnLabel.textContent = "RETRY";
+          el.heroSubhint.classList.add("is-error");
+        } else {
+          el.heroStatus.textContent = "Unprotected";
+          el.powerBtnLabel.textContent = "CONNECT";
+        }
+
+        document.getElementById("live-down").textContent = formatSpeed(state.downloadBps);
+        document.getElementById("live-up").textContent = formatSpeed(state.uploadBps);
+        const detail = document.getElementById("connection-detail");
+        detail.hidden = s !== "ERROR"; detail.textContent = detail.hidden ? "" : state.vpnMessage;
+        el.statTimer.textContent = formatDuration(state.durationSeconds);
+        el.statDown.textContent = (state.totalDownload && !state.exactDownload ? "≈" : "") + formatBytes(state.totalDownload);
+        el.statUp.textContent = (state.totalUpload && !state.exactUpload ? "≈" : "") + formatBytes(state.totalUpload);
+        el.statDown.title = state.exactDownload ? "Session download total" : "Estimated from speed samples";
+        el.statUp.title = state.exactUpload ? "Session upload total" : "Estimated from speed samples";
+
+        translateStatus();
+        const sel = getSelectedServer();
+        if (sel) {
+          paintFlag(el.selectedFlag, sel);
+          el.selectedName.textContent = sel.name;
+          el.selectedSub.textContent = sel.protocol === "ssh"
+            ? "MEC"
+            : (sel.country || "Global") + " • " + sel.protocol.toUpperCase();
+          applyPingBadge(el.selectedPing, state.pingMap[sel.id]);
+          el.selectedProto.textContent = sel.protocol === "ssh" ? "MEC SSH" : sel.protocol.toUpperCase();
+          el.selectedProto.classList.toggle("is-ssh", sel.protocol === "ssh");
+        } else {
+          paintFlag(el.selectedFlag, null);
+          el.selectedName.textContent = state.isSyncing ? "Syncing servers..." : "No server loaded";
+          el.selectedSub.textContent = "Tap refresh to fetch servers";
+          applyPingBadge(el.selectedPing, null);
+          el.selectedProto.textContent = "--";
+          el.selectedProto.classList.remove("is-ssh");
+        }
+      }
+
+      function renderServerList() {
+        populateSelect(byId("country-filter"),[...new Set(state.servers.map(s=>s.country).filter(Boolean))].sort(),"All countries");
+        const list = getFilteredServers();
+        byId("server-count-label").textContent=list.length+" server"+(list.length===1?"":"s");
+
+        while (el.serverList.firstChild) {
+          el.serverList.removeChild(el.serverList.firstChild);
+        }
+
+        if (list.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty-state";
+          const msg = document.createElement("div");
+          msg.textContent = state.isSyncing
+            ? "Syncing server directory..."
+            : "No servers available in this category.";
+          empty.appendChild(msg);
+
+          if (!state.isSyncing) {
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.className = "retry-btn";
+            retry.textContent = "Sync Servers";
+            retry.onclick = function () { syncFromBackend(); };
+            empty.appendChild(retry);
+          }
+          el.serverList.appendChild(empty);
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < list.length; i++) {
+          const srv = list[i];
+          const isSelected = srv.id === state.selectedServerId;
+
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = "server-card" + (isSelected ? " selected" : "");
+          card.setAttribute("data-id", srv.id); card.disabled=srv.maintenance||maintenance()||(publicRows!==null&&!publicRows.has(srv.id));
+          if(card.disabled)card.title="Unavailable / maintenance";
+
+          const left = document.createElement("div");
+          left.className = "server-left";
+
+          const flag = document.createElement("div");
+          flag.className = "server-flag";
+          paintFlag(flag, srv);
+
+          const info = document.createElement("div");
+          info.className = "server-info";
+
+          const name = document.createElement("div");
+          name.className = "server-name";
+          name.textContent = srv.name;
+
+          const meta = document.createElement("div");
+          meta.className = "server-meta";
+          meta.textContent = srv.protocol === "ssh"
+            ? "MEC"
+            : (srv.country || "Global") + " • Encrypted Tunnel";
+
+          info.appendChild(name);
+          info.appendChild(meta);
+          const tags=[srv.maintenance?"MAINTENANCE":"",srv.recommended?"RECOMMENDED":"",srv.tag].filter(Boolean);
+          if(recent[srv.id])tags.push("RECENT");
+          for(const label of tags){const tag=document.createElement("span");tag.className="server-label"+(label==="MAINTENANCE"?" maintenance":"");tag.textContent=label;info.appendChild(tag);}
+          left.appendChild(flag);
+          left.appendChild(info);
+
+          const right = document.createElement("div");
+          right.className = "server-right";
+
+          const ping = document.createElement("span");
+          ping.className = "ping-badge";
+          applyPingBadge(ping, state.pingMap[srv.id]);
+
+          const badge = document.createElement("span");
+          badge.className = "proto-badge" + (srv.protocol === "ssh" ? " is-ssh" : "");
+          badge.textContent = srv.protocol === "ssh" ? "SSH" : srv.protocol.toUpperCase();
+
+          const check = document.createElement("div");
+          check.className = "check-circle";
+          if (isSelected) {
+            check.textContent = "✓";
+          }
+
+          right.appendChild(ping);
+          right.appendChild(badge);
+          right.appendChild(check);
+          card.appendChild(left);
+          card.appendChild(right);
+
+          card.addEventListener("click", function () {
+            onSelectServer(srv);
+            showScreen("home");
+          });
+
+          const wrap=document.createElement("div");wrap.className="server-list-item";wrap.append(card);
+          if(enabled("favorites")){const fav=document.createElement("button");fav.type="button";fav.className="fav-btn"+(favorites.has(srv.id)?" on":"");fav.textContent=favorites.has(srv.id)?"★":"☆";fav.setAttribute("aria-label","Toggle favorite "+srv.name);fav.onclick=()=>{favorites.has(srv.id)?favorites.delete(srv.id):favorites.add(srv.id);saveJson("favorites",[...favorites]);renderServerList();};wrap.append(fav);}
+          frag.appendChild(wrap);
+        }
+        el.serverList.appendChild(frag);
+      }
+
+      function renderAll() {
+        renderNotification();
+        renderHeroAndStatus();
+        renderServerList();
+        renderFeatureState();
+      }
+
+      function buildBridgeConfigPayload(server) {
+        if (server.protocol === "ssh") {
+          return JSON.stringify({
+            id: server.id,
+            name: server.name,
+            protocol: "ssh",
+            host: server.host,
+            port: server.port,
+            username: server.username,
+            password: server.password,
+            payload: server.payload
+          });
+        }
+        return JSON.stringify({
+          id: server.id,
+          name: server.name,
+          protocol: server.protocol,
+          country: server.country,
+          raw_uri: server.raw_uri
+        });
+      }
+
+      function connectServer(server) {
+        if (!server) return;
+        if (!window.AndroidBridge) { state.vpnState = "ERROR"; state.vpnMessage = "Open the Android VPN app to connect."; renderHeroAndStatus(); return; }
+        if (!available(server)) {state.vpnMessage=server.metadataOnly?"Server configuration is syncing. Try refresh.":"Server unavailable or maintenance.";if(state.vpnState!=="CONNECTED")state.vpnState="ERROR";renderHeroAndStatus();return;}
+        state.selectedServerId=server.id;safeLocalSet(SELECTED_ID_STORAGE_KEY,server.id);
+        const payload = buildBridgeConfigPayload(server);
+        if (window.AndroidBridge && typeof window.AndroidBridge.connectVpn === "function") {
+          state.vpnState = "CONNECTING";
+          state.vpnMessage = "Connecting to " + server.name + "...";
+          renderHeroAndStatus();
+          window.AndroidBridge.connectVpn(payload);
+        } else {
+          state.vpnState = "ERROR";
+          state.vpnMessage = "Android VPN Bridge is only available inside the Android app.";
+          renderHeroAndStatus();
+        }
+      }
+
+      function onSelectServer(server) {
+        const previousId = state.selectedServerId;
+        state.selectedServerId = server.id;
+        safeLocalSet(SELECTED_ID_STORAGE_KEY, server.id);
+        renderHeroAndStatus();
+        renderServerList();
+
+        if ((state.vpnState === "CONNECTED" || state.vpnState === "CONNECTING") && previousId !== server.id) {
+          connectServer(server);
+        }
+      }
+
+      function onConnectButtonClick() {
+        autoDone=true;
+        if(smartPending){smartPending=false;renderHeroAndStatus();return;}
+        if (state.vpnState === "CONNECTED" || state.vpnState === "CONNECTING") {
+          if (window.AndroidBridge && typeof window.AndroidBridge.disconnectVpn === "function") {
+            window.AndroidBridge.disconnectVpn();
+          }
+          return;
+        }
+        const server = getSelectedServer();
+        if (!server) {
+          state.vpnMessage = "Sync servers first before connecting.";
+          renderHeroAndStatus();
+          syncFromBackend();
+          return;
+        }
+        if(prefs.smart&&enabled("smart")) {state.filter=server.protocol==="ssh"?"ssh":"v2ray";smartConnect();} else connectServer(server);
+      }
+
+      function setSyncing(flag) {
+        state.isSyncing = flag;
+        el.btnSync.classList.toggle("spinning", flag);
+      }
+
+      async function fetchPublic() {
+        try {
+          const response = await fetch(PUBLIC_URL + "&_t=" + Date.now(), {cache:"no-store"});
+          if (!response.ok) throw new Error("HTTP " + response.status);
+          const data = await response.json();
+          if (data.status !== "success") return;
+          if(data.settings)applyRemote(data.settings);
+          publicRows=new Map((data.servers||[]).map(row=>{const s=normalizeServer(row,0,true);return [s.id,s];}));
+          applyNotices(data, true);
+          if (!window.AndroidBridge || typeof window.AndroidBridge.requestNativeSync !== "function") {
+            state.servers = (data.servers || []).map((s,i) => normalizeServer(s,i,true)).filter(Boolean);
+            if (!state.servers.some(s => s.id === state.selectedServerId)) state.selectedServerId = state.servers[0]?.id || "";
+          }
+          else {
+            const signature=JSON.stringify([remote.maintenance,(data.servers||[]).map(s=>[s.id,s.name,s.protocol,s.country,s.priority,s.tag,s.recommended,s.maintenance,s.updated_at])]);
+            if(lastDirectorySig && lastDirectorySig!==signature && !state.isSyncing) {try{window.AndroidBridge.requestNativeSync();}catch(_){}}
+            lastDirectorySig=signature;mergeMetadata();if(!state.servers.some(s=>s.id===state.selectedServerId)){state.selectedServerId=state.servers.find(s=>!s.maintenance)?.id||"";safeLocalSet(SELECTED_ID_STORAGE_KEY,state.selectedServerId);}
+          }
+          renderAll();
+        } catch (_) { /* Keep current native data or previous notices on network failure. */ }
+      }
+      async function syncFromBackend() {
+        setSyncing(true);
+        if (window.AndroidBridge && typeof window.AndroidBridge.requestNativeSync === "function") {
+          try { window.AndroidBridge.requestNativeSync(); } catch (_) {}
+        }
+        try { await fetchPublic(); } finally { setSyncing(false); renderAll(); }
+      }
+      // Global callbacks invoked by Android MainActivity
+      window.onVpnStateChanged = function (newState, message) {
+        state.vpnState = String(newState || "DISCONNECTED").toUpperCase();
+        if (message !== undefined && message !== null && String(message).trim() !== "") {
+          state.vpnMessage = String(message);
+        }
+        if (state.vpnState === "DISCONNECTED") {
+          if(lastSession&&!lastSession.closed){lastSession.closed=true;saveJson("lastSession",lastSession);}
+          if(graphSamples.length){graphSamples=[];byId("graph-down").setAttribute("points","");byId("graph-up").setAttribute("points","");byId("graph-scale").textContent="0 B/s";}
+          smartPending=false;
+          resetSession();
+          state.durationSeconds = 0;
+          state.downloadBps = 0;
+          state.uploadBps = 0;
+        }
+        renderHeroAndStatus();
+      };
+
+      function resetSession() {
+        state.totalDownload = state.totalUpload = 0;
+        state.exactDownload = state.exactUpload = false;
+        state.previousDuration = state.previousTime = 0;
+      }
+      function counter(stats, keys) {
+        for (const key of keys) if (stats[key] != null && Number.isFinite(Number(stats[key])) && Number(stats[key]) >= 0) return Number(stats[key]);
+        return null;
+      }
+      window.onVpnStatsUpdated = function (stats) {
+        if (typeof stats === "string") { try { stats = JSON.parse(stats); } catch (_) { return; } }
+        if (!stats || typeof stats !== "object") return;
+        if (stats.state) state.vpnState = String(stats.state).toUpperCase();
+        if (stats.message) state.vpnMessage = String(stats.message);
+        const duration = Math.max(0, Number(stats.durationSeconds) || 0);
+        if (state.vpnState !== "CONNECTED") {
+          resetSession(); state.durationSeconds = duration; state.downloadBps = state.uploadBps = 0; renderHeroAndStatus(); return;
+        }
+        if (duration < state.previousDuration) resetSession();
+        const now = Date.now();
+        const seconds = state.previousTime ? Math.min(5, Math.max(0, (now-state.previousTime)/1000)) : Math.min(duration,1);
+        state.durationSeconds = duration;
+        state.downloadBps = Math.max(0, Number(stats.downloadBps) || 0);
+        state.uploadBps = Math.max(0, Number(stats.uploadBps) || 0);
+        const down = counter(stats, ["totalDownloadBytes","downloadBytes","rxBytes","downloadTotalBytes","sessionDownloadBytes"]);
+        const up = counter(stats, ["totalUploadBytes","uploadBytes","txBytes","uploadTotalBytes","sessionUploadBytes"]);
+        if (down !== null) { state.totalDownload=down; state.exactDownload=true; } else { state.totalDownload+=state.downloadBps*seconds; state.exactDownload=false; }
+        if (up !== null) { state.totalUpload=up; state.exactUpload=true; } else { state.totalUpload+=state.uploadBps*seconds; state.exactUpload=false; }
+        state.previousTime=now; state.previousDuration=duration;
+        observeUsage(stats,duration,down,up); addGraphSample(now);
+        renderHeroAndStatus();
+      };
+
+      window.onNativeApiSync = function (decodedJson, isFromCache) {
+        setSyncing(false);
+        applyDecodedJson(decodedJson, Boolean(isFromCache));
+      };
+
+      window.onNativeApiSyncError = function (errMsg) {
+        setSyncing(false);
+        if (state.servers.length === 0 && errMsg) {
+          state.vpnMessage = String(errMsg);
+          renderHeroAndStatus();
+        }
+      };
+
+      window.onServerPingUpdated = function (serverId, latencyMs) {
+        if (!serverId) return;
+        state.pingMap[String(serverId)] = Number(latencyMs);
+        renderHeroAndStatus();
+        renderServerList();
+      };
+
+      window.onServerPingsComplete = function () {
+        clearTimeout(state.pingTimeout);
+        for (const id of Object.keys(state.pingMap)) if (state.pingMap[id] === "measuring") state.pingMap[id] = -1;
+        state.isPinging = false;
+        if(smartPending){smartPending=false;if(enabled("smart")&&(state.vpnState==="DISCONNECTED"||state.vpnState==="ERROR"))chooseFastest();}
+        el.btnPing.classList.remove("spinning");
+        renderHeroAndStatus();
+        renderServerList();
+      };
+
+      function showScreen(screen) {
+        state.currentScreen = screen;
+        if(screen==="settings")renderUsage();
+        if (screen === "inbox") renderNotification();
+        document.querySelectorAll(".screen").forEach(panel => {
+          panel.hidden = panel.id !== "screen-" + screen;
+        });
+        document.querySelectorAll("[data-screen]").forEach(button => {
+          const active = button.dataset.screen === screen;
+          button.classList.toggle("active", active);
+          button.setAttribute("aria-current",active ? "page" : "false");
+        });
+        window.scrollTo(0,0);
+      }
+      document.querySelectorAll("[data-screen]").forEach(button => {
+        button.addEventListener("click", () => showScreen(button.dataset.screen));
+      });
+      // Event bindings
+      el.btnConnect.addEventListener("click", onConnectButtonClick);
+      el.btnSync.addEventListener("click", function () { syncFromBackend(); });
+      el.btnPing.addEventListener("click", function () { pingAllServers(true); });
+
+      document.getElementById("selected-server-ping").addEventListener("click", () => { const s = getSelectedServer(); if (s) pingServers([s], true); });
+      document.getElementById("popup-close").addEventListener("click", closePopup);
+      document.getElementById("popup-dismiss").addEventListener("click", closePopup);
+      document.addEventListener("keydown", e => { if (e.key === "Escape") closePopup(); });
+
+      el.filterTabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          state.filter = tab.getAttribute("data-filter") || "v2ray";
+          el.filterTabs.forEach(function (t) {
+            t.classList.toggle("active", t === tab);
+          });
+          renderServerList();
+        });
+      });
+
+
+      document.getElementById("btn-telegram").addEventListener("click", function () {
+        openExternal(remote.telegram_url);
+      });
+
+      el.btnWebsite.addEventListener("click", function () {
+        openExternal(remote.website_url);
+      });
+
+      function populateSelect(el,values,placeholder){if(!el)return;const val=el.value;const list=["",...values];if(JSON.stringify([...el.options].map(o=>o.value))===JSON.stringify(list))return;el.replaceChildren();for(const v of list){const o=document.createElement("option");o.value=v;o.textContent=v||placeholder;el.append(o);}el.value=list.includes(val)?val:"";}
+      function mergeMetadata(){if(publicRows===null)return;const actual=new Map(state.servers.filter(s=>!s.metadataOnly).map(s=>[s.id,s]));state.servers=[...publicRows.values()].map(meta=>{const old=actual.get(meta.id);return old?{...old,name:meta.name,country:meta.country,tag:meta.tag,priority:meta.priority,recommended:meta.recommended,maintenance:meta.maintenance}:meta;});}
+      function applyRemote(settings){remote={...DEFAULT_REMOTE,...remote,...settings};saveJson("remote",remote);renderFeatureState();setPingTimer();}
+      function applyAppearance(){const choice=prefs.theme==="default"?remote.theme:prefs.theme;const dark=choice==="dark"||(choice==="system"&&window.matchMedia?.("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("theme-dark",!!dark);document.documentElement.classList.toggle("no-motion",!prefs.motion);const accent=/^#[0-9a-f]{6}$/i.test(remote.accent)?remote.accent:"#0000ff";document.documentElement.style.setProperty("--accent",accent);document.documentElement.lang=prefs.lang;translateUI();}
+      function renderFeatureState(){applyAppearance();byId("maintenance-banner").hidden=!maintenance();byId("maintenance-banner").textContent=remote.maintenance_text;byId("smart-now").hidden=!enabled("smart");byId("smart-now").disabled=maintenance()||state.vpnState==="CONNECTED"||state.vpnState==="CONNECTING";byId("reconnect-now").disabled=maintenance()||state.vpnState!=="CONNECTED";byId("live-graph-panel").hidden=!enabled("graph");byId("usage-panel").hidden=!enabled("history");byId("favorites-filter-wrap").hidden=!enabled("favorites");for(const [id,f] of [["pref-smart-row","smart"],["pref-autoConnect-row","auto_connect"],["pref-autoPing-row","auto_ping"],["pref-interval-row","auto_ping"]])byId(id).hidden=!enabled(f);for(const name of ["inbox","settings"]){const nav=document.querySelector('[data-screen="'+name+'"]');nav.hidden=!enabled(name);if(!enabled(name)&&state.currentScreen===name)showScreen("home");}byId("last-server").textContent=lastSession?lastSession.name+" · "+new Date(lastSession.start).toLocaleString():"No connection recorded yet.";if(state.currentScreen==="settings")renderUsage();}
+      function smartConnect(){if(maintenance()||!enabled("smart")||!window.AndroidBridge)return;const candidates=state.servers.filter(s=>available(s)&&((state.filter==="ssh")===(s.protocol==="ssh")));if(!candidates.length){state.vpnMessage="No available servers in this category.";state.vpnState="ERROR";renderHeroAndStatus();return;}smartPending=true;if(!state.isPinging)pingServers(candidates,true);}
+      function chooseFastest(){const candidates=state.servers.filter(s=>available(s)&&((state.filter==="ssh")===(s.protocol==="ssh"))&&Number(state.pingMap[s.id])>0).sort((a,b)=>state.pingMap[a.id]-state.pingMap[b.id]);if(candidates.length)connectServer(candidates[0]);else{state.vpnMessage="No reachable server found. Select a server manually.";state.vpnState="ERROR";renderHeroAndStatus();}}
+      function maybeAutoConnect(){if(autoDone||!nativeReady||!prefs.autoConnect||!enabled("auto_connect")||maintenance()||state.vpnState!=="DISCONNECTED")return;const server=getSelectedServer();if(!available(server))return;autoDone=true;if(prefs.smart&&enabled("smart")){state.filter=server.protocol==="ssh"?"ssh":"v2ray";smartConnect();}else connectServer(server);}
+      function setPingTimer(){clearInterval(pingTimer);if(prefs.autoPing&&enabled("auto_ping"))pingTimer=setInterval(()=>{if(!document.hidden&&!maintenance())pingAllServers(true);},Math.max(30,Number(prefs.interval)||60)*1000);}
+      function addGraphSample(now){if(now-lastGraphAt<700)return;lastGraphAt=now;graphSamples.push([state.downloadBps,state.uploadBps]);if(graphSamples.length>45)graphSamples.shift();const max=Math.max(1,...graphSamples.flat());byId("graph-scale").textContent=formatSpeed(max);for(const [id,i] of [["graph-down",0],["graph-up",1]])byId(id).setAttribute("points",graphSamples.map((s,j)=>((j/44)*320)+","+(110-(s[i]/max)*100)).join(" "));}
+      function dayKey(date=new Date()){return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");}
+      function observeUsage(stats,duration,down,up){
+        if(down===null||up===null)return;
+        const now=Date.now(),start=now-duration*1000,name=String(stats.serverName||getSelectedServer()?.name||"VPN");
+        const same=lastSession&&!lastSession.closed&&lastSession.name===name&&Math.abs(lastSession.start-start)<5000&&down>=lastSession.down&&up>=lastSession.up&&duration+2>=lastSession.duration;
+        const old=same?lastSession:null;
+        const id=old?old.id:String(now)+"-"+Math.random().toString(36).slice(2,6);
+        const session={id,name,start:old?old.start:start,down,up,duration,closed:false,updated:now};
+        lastSession=session;
+        const index=history.sessions.findIndex(x=>x.id===id);if(index>=0)history.sessions[index]=session;else{history.sessions.unshift(session);const srv=state.servers.find(s=>s.name===name);if(srv){recent[srv.id]=now;saveJson("recent",recent);}}
+        const day=dayKey();const record=history.days[day]||(history.days[day]={down:0,up:0,duration:0,count:0,servers:{}});
+        const dDown=down-(old?.down||0),dUp=up-(old?.up||0),dTime=Math.max(0,duration-(old?.duration||0));
+        record.down+=dDown;record.up+=dUp;record.duration+=dTime;if(!old)record.count++;
+        const k="server:"+name;const sr=record.servers[k]||(record.servers[k]={down:0,up:0,duration:0,count:0});sr.down+=dDown;sr.up+=dUp;sr.duration+=dTime;if(!old)sr.count++;
+        history.sessions=history.sessions.slice(0,500);for(const key of Object.keys(history.days).sort().slice(0,-365))delete history.days[key];
+        // Native cumulative counters make reloads deduplicatable; persist together at each sample.
+        saveJson("history",history);saveJson("lastSession",session);
+        byId("last-server").textContent=name+" · "+new Date(session.start).toLocaleString();
+        if(state.currentScreen==="settings")renderUsage();
+      }
+      function usageDays(){const period=byId("usage-period").value;const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());if(period==="week")start.setDate(start.getDate()-((start.getDay()+6)%7));if(period==="month")start.setDate(1);const from=period==="all"?"":dayKey(start);return Object.entries(history.days).filter(([d])=>!from||d>=from).sort((a,b)=>a[0].localeCompare(b[0]));}
+      function svgEl(tag,attrs){const e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));return e;}
+      function renderUsage(){if(!enabled("history"))return;const rows=usageDays(),total={down:0,up:0,duration:0,count:0},servers={};for(const [,d] of rows){for(const k of Object.keys(total))total[k]+=d[k]||0;for(const [name,v] of Object.entries(d.servers||{})){const item=servers[name]||(servers[name]={down:0,up:0});item.down+=v.down;item.up+=v.up;}}
+        byId("history-down").textContent=formatBytes(total.down);byId("history-up").textContent=formatBytes(total.up);byId("history-time").textContent=formatDuration(total.duration);byId("history-count").textContent=String(total.count);
+        const graph=byId("usage-graph");graph.replaceChildren();const shown=rows.slice(-31),max=Math.max(1,...shown.map(([,r])=>r.down+r.up)),w=300/Math.max(1,shown.length);for(let i=0;i<shown.length;i++){const [day,r]=shown[i],x=10+i*w,dh=(r.down/max)*87,uh=(r.up/max)*87;graph.append(svgEl("rect",{x,y:100-dh-uh,width:Math.max(2,w-2),height:dh,fill:"#2563eb",rx:1}),svgEl("rect",{x,y:100-uh,width:Math.max(2,w-2),height:uh,fill:"#10b981",rx:1}));if(shown.length<=10||i===0||i===shown.length-1){const t=svgEl("text",{x:x+w/2,y:115,"font-size":9,fill:"#8793a9","text-anchor":"middle"});t.textContent=day.slice(5);graph.append(t);}} 
+        const su=byId("server-usage");su.replaceChildren();for(const [name,v] of Object.entries(servers).sort((a,b)=>b[1].down+b[1].up-a[1].down-a[1].up)){const row=document.createElement("div");row.className="history-row";const l=document.createElement("span"),r=document.createElement("strong");l.textContent=name.slice(7);r.textContent=formatBytes(v.down+v.up);row.append(l,r);su.append(row);}if(!su.children.length)su.textContent="No recorded usage.";}
+      const MY={tunnel:"VPN ကာကွယ်မှု",session:"ကြာချိန်",download:"ရယူမှု",upload:"ပို့မှု",fav:"နှစ်သက်ရာများသာ",smart:"အမြန်ဆုံး Server ရွေးရန်",reconnect:"ပြန်ချိတ်ရန်",traffic:"တိုက်ရိုက် အမြန်နှုန်း",last:"နောက်ဆုံးချိတ်ဆက်ခဲ့သော Server",connection:"ချိတ်ဆက်မှု",autoConnect:"App ဖွင့်လျှင် အလိုအလျောက်ချိတ်ရန်",autoPing:"အလိုအလျောက် Ping",interval:"Ping စစ်ဆေးချိန်",foreground:"App မျက်နှာပြင်ဖွင့်ထားစဉ်သာ လုပ်ဆောင်ပါသည်။",appearance:"အသွင်အပြင်",theme:"အရောင်ပုံစံ",language:"ဘာသာစကား",animation:"လှုပ်ရှားမှု",notices:"App အတွင်း အသိပေးချက်",usage:"ဒေတာ အသုံးပြုမှု",usageNote:"App မြင်ကွင်းမှ ရရှိသော Native session စာရင်းဖြစ်သည်။ နောက်ခံတွင်သာ ချိတ်ထားသော session မပါဝင်နိုင်ပါ။",history:"ချိတ်ဆက်မှုမှတ်တမ်း",serverUsage:"Server အသုံးပြုမှု",clearUsage:"ဒေတာအသုံးပြုမှု ရှင်းရန်",general:"အထွေထွေ",support:"အကူအညီ",downloadApp:"APK ရယူရန်",privacy:"ကိုယ်ရေးအချက်အလက် မူဝါဒ",terms:"စည်းကမ်းချက်များ",clearCache:"Web Data ရှင်းရန်",sync:"ပြန်လည်ရယူရန်",cacheNote:"Web preferences နှင့် မှတ်တမ်းသာ ဖျက်မည်။ Native cache မပြောင်းလဲပါ။",settings:"ဆက်တင်",home:"ပင်မ",servers:"ဆာဗာ",inbox:"စာဝင်ပုံး"};
+      const STATUS_MY={"Protected":"ကာကွယ်ထားသည်","Unprotected":"မချိတ်ဆက်ရသေးပါ","Connecting...":"ချိတ်ဆက်နေသည်...","Connection Error":"ချိတ်ဆက်မှု အမှား","CONNECT":"ချိတ်ရန်","DISCONNECT":"ဖြုတ်ရန်","CANCEL":"ပယ်ဖျက်ရန်","RETRY":"ထပ်စမ်းရန်"};
+      function translateStatus(){if(prefs.lang==="my"){el.heroStatus.textContent=STATUS_MY[el.heroStatus.textContent]||el.heroStatus.textContent;el.powerBtnLabel.textContent=STATUS_MY[el.powerBtnLabel.textContent]||el.powerBtnLabel.textContent;}}
+      function translateUI(){document.querySelectorAll("[data-i18n]").forEach(el=>{if(!el.dataset.en)el.dataset.en=el.textContent;el.textContent=prefs.lang==="my"?(MY[el.dataset.i18n]||el.dataset.en):el.dataset.en;});}
+      function configureSettings(){
+        for(const nav of document.querySelectorAll("[data-screen]")){const label=nav.lastElementChild;if(label&&!label.dataset.i18n)label.dataset.i18n=nav.dataset.screen;}
+        for(const [id,key] of [["pref-smart","smart"],["pref-autoConnect","autoConnect"],["pref-autoPing","autoPing"],["pref-motion","motion"],["pref-notices","notices"],["pref-interval","interval"],["pref-theme","theme"],["pref-lang","lang"]]){const e=byId(id);if(e.type==="checkbox")e.checked=!!prefs[key];else e.value=prefs[key];e.addEventListener("change",()=>{prefs[key]=e.type==="checkbox"?e.checked:e.value;saveJson("prefs",prefs);renderFeatureState();renderNotification();setPingTimer();renderHeroAndStatus();});}
+        for(const id of ["server-search","country-filter","server-sort","favorites-filter"])byId(id).addEventListener(id==="server-search"?"input":"change",renderServerList);
+        byId("notice-category").addEventListener("change",renderNotification);
+        byId("smart-now").onclick=smartConnect;byId("reconnect-now").onclick=()=>{const s=state.servers.find(x=>x.name===lastSession?.name)||getSelectedServer();if(available(s))connectServer(s);};
+        byId("usage-period").onchange=renderUsage;byId("clear-history").onclick=()=>{if(confirm("Clear recorded data usage?")){history={sessions:[],days:{}};saveJson("history",history);if(lastSession){lastSession.closed=false;saveJson("lastSession",lastSession);}renderUsage();}};
+        window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change",applyAppearance);
+      }
+      // Boot sequence
+      try { localStorage.removeItem(CACHE_STORAGE_KEY); } catch (_) {}
+
+      if (window.AndroidBridge && typeof window.AndroidBridge.getVpnStatus === "function") {
+        const initialStatus = window.AndroidBridge.getVpnStatus();
+        if (initialStatus) {
+          state.vpnState = String(initialStatus).toUpperCase();
+        }
+      }
+
+      configureSettings();applyRemote(remote);renderAll();
+      syncFromBackend();
+      setInterval(()=>{if(!document.hidden){renderNotification();fetchPublic();}},60000);
+    })();
+  </script>
+</body>
+</html>

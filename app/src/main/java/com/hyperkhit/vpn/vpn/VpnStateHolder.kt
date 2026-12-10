@@ -43,6 +43,9 @@ object VpnStateHolder {
   private val _lastError = MutableStateFlow<String?>(null)
   val lastError: StateFlow<String?> = _lastError.asStateFlow()
 
+  private val _premiumExpiredMessage = MutableStateFlow<String?>(null)
+  val premiumExpiredMessage: StateFlow<String?> = _premiumExpiredMessage.asStateFlow()
+
   @Volatile
   var lastDisconnectWasUserRequested: Boolean = true
     private set
@@ -53,6 +56,7 @@ object VpnStateHolder {
   fun setConnecting(profile: VpnProfile, dnsServers: List<String> = listOf("1.1.1.1", "8.8.8.8")) {
     lastDisconnectWasUserRequested = false
     _lastError.value = null
+    _premiumExpiredMessage.value = null
     _activeProfileId.value = profile.id
     _activeServerName.value = profile.name
     _activeDnsServers.value = dnsServers
@@ -127,6 +131,15 @@ object VpnStateHolder {
     historyBuffer.clear()
     _trafficHistory.value = emptyList()
     _connectionState.value = ConnectionState.ERROR
+  }
+
+  fun notifyPremiumExpired(message: String) {
+    _premiumExpiredMessage.value = message
+    setError(message)
+  }
+
+  fun clearPremiumExpired() {
+    _premiumExpiredMessage.value = null
   }
 
   fun clearError() {
