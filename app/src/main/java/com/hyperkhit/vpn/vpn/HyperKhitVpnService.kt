@@ -436,6 +436,7 @@ class HyperKhitVpnService : VpnService() {
       builder.addDnsServer(dns)
     }
 
+    // Exempt app process (WebView UI + subscription API fetches) from TUN routing to prevent loops
     try {
       builder.addDisallowedApplication(packageName)
     } catch (e: Exception) {

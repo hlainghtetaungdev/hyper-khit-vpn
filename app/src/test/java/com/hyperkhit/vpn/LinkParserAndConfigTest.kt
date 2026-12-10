@@ -1,6 +1,8 @@
 package com.hyperkhit.vpn
 
 import com.google.gson.JsonParser
+import com.hyperkhit.vpn.bridge.AndroidBridge
+import com.hyperkhit.vpn.bridge.WebBridgeConfigParser
 import com.hyperkhit.vpn.model.AppSettings
 import com.hyperkhit.vpn.model.DiagnosticCheckItem
 import com.hyperkhit.vpn.model.DiagnosticStatus
@@ -500,5 +502,107 @@ class LinkParserAndConfigTest {
     assertEquals(1, wrappedParsed.size)
     assertEquals("Server 1", wrappedParsed[0].name)
     assertEquals("h3.example.com", wrappedParsed[0].address)
+  }
+
+  @Test
+  fun `web bridge config parser parses vless json vmess ss and ssh payload configs`() {
+    val vlessJson =
+      """
+      {
+        "id": "sg_node_1",
+        "name": "Singapore 01",
+        "protocol": "vless",
+        "rawLink": "vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@sg.example.com:443?type=ws&security=tls#SG-01"
+      }
+      """
+        .trimIndent()
+    val vlessProfile = WebBridgeConfigParser.parse(vlessJson).getOrThrow()
+    assertEquals(VpnProtocol.VLESS, vlessProfile.protocol)
+    assertEquals("sg_node_1", vlessProfile.id)
+    assertEquals("Singapore 01", vlessProfile.name)
+    assertEquals("sg.example.com", vlessProfile.address)
+
+    val sshJson =
+      """
+      {
+        "id": "mec_1",
+        "name": "Server 1",
+        "host": "hxi.knlvpn.com",
+        "port": 80,
+        "username": "kkuu",
+        "password": "3333",
+        "protocol": "ssh",
+        "payload": "PUT [host_port] [protocol][crlf]Host: www.mectel.com.mm[crlf][crlf]"
+      }
+      """
+        .trimIndent()
+    val sshProfile = WebBridgeConfigParser.parse(sshJson).getOrThrow()
+    assertEquals(VpnProtocol.SSH, sshProfile.protocol)
+    assertEquals(ServerCategory.MEC, sshProfile.category)
+    assertEquals("Server 1", sshProfile.name)
+    assertEquals("hxi.knlvpn.com", sshProfile.address)
+    assertEquals(80, sshProfile.port)
+    assertEquals("kkuu", sshProfile.userId)
+    assertEquals("3333", sshProfile.password)
+
+    val structuredVless =
+      """
+      {
+        "name": "Tokyo Direct",
+        "protocol": "vless",
+        "address": "jp.example.com",
+        "port": 443,
+        "userId": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+        "network": "ws",
+        "tls": "tls",
+        "path": "/ws"
+      }
+      """
+        .trimIndent()
+    val structuredProfile = WebBridgeConfigParser.parse(structuredVless).getOrThrow()
+    assertEquals(VpnProtocol.VLESS, structuredProfile.protocol)
+    assertEquals("Tokyo Direct", structuredProfile.name)
+    assertEquals("tls", structuredProfile.transportSecurity)
+
+    assertTrue(WebBridgeConfigParser.parse("").isFailure)
+    assertTrue(WebBridgeConfigParser.parse("""{"protocol":"unknown"}""").isFailure)
+  }
+
+  @Test
+  fun `android bridge validates external urls and triggers callbacks cleanly`() {
+    var connectedHost: String? = null
+    var connectError: String? = null
+    var disconnected = false
+    var openedUrl: String? = null
+
+    val bridge =
+      AndroidBridge(
+        onConnectRequested = { connectedHost = it.address },
+        onConnectError = { connectError = it },
+        onDisconnectRequested = { disconnected = true },
+        onGetVpnStatus = { "CONNECTED" },
+        onOpenExternalUrl = { openedUrl = it },
+      )
+
+    bridge.connectVpn(
+      """{"host":"hxi.knlvpn.com","port":80,"username":"kkuu","password":"3333","protocol":"ssh","payload":"PUT [host_port] [protocol][crlf][crlf]"}"""
+    )
+    assertEquals("hxi.knlvpn.com", connectedHost)
+    assertEquals("CONNECTED", bridge.getVpnStatus())
+
+    bridge.connectVpn("{bad")
+    assertTrue(!connectError.isNullOrBlank())
+
+    bridge.disconnectVpn()
+    assertTrue(disconnected)
+
+    bridge.openExternalUrl("https://t.me/hyperkhit")
+    assertEquals("https://t.me/hyperkhit", openedUrl)
+
+    // Unsafe schemes must be rejected
+    openedUrl = null
+    bridge.openExternalUrl("javascript:alert(1)")
+    bridge.openExternalUrl("file:///etc/passwd")
+    assertEquals(null, openedUrl)
   }
 }

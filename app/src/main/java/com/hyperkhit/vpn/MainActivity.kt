@@ -1,167 +1,486 @@
 package com.hyperkhit.vpn
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.view.ViewGroup
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.hyperkhit.vpn.bridge.AndroidBridge
+import com.hyperkhit.vpn.data.ProfileStorage
 import com.hyperkhit.vpn.model.ConnectionState
-import com.hyperkhit.vpn.ui.HyperKhitScreen
-import com.hyperkhit.vpn.ui.MainViewModel
-import com.hyperkhit.vpn.ui.theme.HyperKhitVpnTheme
+import com.hyperkhit.vpn.model.VpnProfile
+import com.hyperkhit.vpn.network.SubscriptionRepository
+import com.hyperkhit.vpn.util.TrafficFormatter
+import com.hyperkhit.vpn.vpn.HyperKhitVpnService
+import com.hyperkhit.vpn.vpn.TrafficStats
+import com.hyperkhit.vpn.vpn.VpnStateHolder
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    enableEdgeToEdge()
-    setContent {
-      val viewModel: MainViewModel = viewModel()
-      val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-      val diagnosticReport by viewModel.diagnosticReport.collectAsStateWithLifecycle()
-      val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
-      val showPromoDialog by viewModel.showPromoDialog.collectAsStateWithLifecycle()
-      val snackbarHostState = remember { SnackbarHostState() }
 
-      HyperKhitVpnTheme(themeMode = uiState.appSettings.themeMode) {
-        val vpnPermissionLauncher =
-          rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.StartActivityForResult()
-          ) { result ->
-            if (result.resultCode == Activity.RESULT_OK) {
-              viewModel.connectSmart()
-            } else {
-              viewModel.showError(getString(R.string.error_vpn_permission_denied))
-            }
-          }
+  companion object {
+    const val REMOTE_UI_URL = "https://hyperkhitvpn.hlainghtetaung.com/"
+    const val LOCAL_FALLBACK_URL = "file:///android_asset/index.html"
+    private const val REMOTE_HOST = "hyperkhitvpn.hlainghtetaung.com"
 
-        val launchVpnWithPermissionCheck = {
-          val prepareIntent = VpnService.prepare(this@MainActivity)
-          if (prepareIntent != null) {
-            vpnPermissionLauncher.launch(prepareIntent)
-          } else {
-            viewModel.connectSmart()
-          }
-        }
+    fun buildCacheBustedRemoteUrl(timestampMillis: Long = System.currentTimeMillis()): String {
+      return Uri.parse(REMOTE_UI_URL)
+        .buildUpon()
+        .appendQueryParameter("v", timestampMillis.toString())
+        .build()
+        .toString()
+    }
 
-        val notificationPermissionLauncher =
-          rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission()
-          ) {
-            launchVpnWithPermissionCheck()
-          }
+    fun mapBridgeStatus(state: ConnectionState): String {
+      return when (state) {
+        ConnectionState.CONNECTED -> "CONNECTED"
+        ConnectionState.CONNECTING -> "CONNECTING"
+        ConnectionState.DISCONNECTED,
+        ConnectionState.DISCONNECTING,
+        ConnectionState.ERROR -> "DISCONNECTED"
+      }
+    }
 
-        val settingsNotificationLauncher =
-          rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission()
-          ) { granted ->
-            viewModel.setNotificationsEnabled(granted)
-            if (!granted) {
-              viewModel.showError("Notification permission denied.")
-            }
-          }
-
-        LaunchedEffect(Unit) {
-          viewModel.snackbarMessages.collect { message ->
-            snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(message)
-          }
-        }
-
-        HyperKhitScreen(
-          uiState = uiState,
-          trafficStatsFlow = viewModel.trafficStatsFlow,
-          trafficHistoryFlow = viewModel.trafficHistoryFlow,
-          diagnosticReport = diagnosticReport,
-          installedApps = installedApps,
-          showPromoDialog = showPromoDialog,
-          snackbarHostState = snackbarHostState,
-          onOpenPromoDialog = { viewModel.openPromoDialog() },
-          onDismissPromoDialog = { dontShowToday ->
-            viewModel.dismissPromoDialog(dontShowToday)
-          },
-          onToggleConnection = {
-            if (uiState.connectionState == ConnectionState.DISCONNECTING) {
-              return@HyperKhitScreen
-            }
-            if (
-              uiState.isFindingFastest ||
-                uiState.connectionState == ConnectionState.CONNECTED ||
-                uiState.connectionState == ConnectionState.CONNECTING
-            ) {
-              viewModel.disconnectVpn()
-            } else {
-              if (
-                uiState.appSettings.notificationsEnabled &&
-                  Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                  ContextCompat.checkSelfPermission(
-                    this@MainActivity,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                  ) != PackageManager.PERMISSION_GRANTED
-              ) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-              } else {
-                launchVpnWithPermissionCheck()
-              }
-            }
-          },
-          onSyncAndPingAll = { viewModel.autoUpdateSubscription(showFeedback = true) },
-          onAutoSelectFastest = { viewModel.autoSelectFastestServer() },
-          onSelectServerCategory = { category -> viewModel.onSelectServerCategory(category) },
-          onSaveMecUrl = { url -> viewModel.setMecSubscriptionUrl(url) },
-          onRefreshIpCheck = { viewModel.refreshIpCheck() },
-          onSelectServer = { profile -> viewModel.selectProfile(profile) },
-          onPingSingleServer = { profile -> viewModel.pingSingleServer(profile) },
-          onToggleFavorite = { profileId -> viewModel.toggleFavorite(profileId) },
-          onSetFavoritesOnly = { enabled -> viewModel.setFavoritesOnly(enabled) },
-          onSearchQueryChange = { query -> viewModel.onSearchQueryChange(query) },
-          onSelectCountryFilter = { country -> viewModel.onSelectCountryFilter(country) },
-          onToggleSortByPing = { viewModel.onToggleSortByPing() },
-          onToggleSmartConnect = { enabled -> viewModel.setSmartConnect(enabled) },
-          onSelectThemeMode = { mode -> viewModel.setThemeMode(mode) },
-          onSelectLanguage = { lang -> viewModel.setLanguage(lang) },
-          onToggleAutoReconnect = { enabled -> viewModel.setAutoReconnect(enabled) },
-          onSaveDnsConfig = { preset, primary, secondary ->
-            viewModel.setDnsConfig(preset, primary, secondary)
-          },
-          onToggleSplitTunneling = { enabled -> viewModel.setSplitTunneling(enabled) },
-          onToggleBypassedPackage = { pkg -> viewModel.toggleBypassedPackage(pkg) },
-          onLoadInstalledApps = { viewModel.loadInstalledApps() },
-          onToggleKillSwitch = { enabled -> viewModel.setKillSwitch(enabled) },
-          onToggleNotifications = { enabled ->
-            if (
-              enabled &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(
-                  this@MainActivity,
-                  Manifest.permission.POST_NOTIFICATIONS,
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-              settingsNotificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-              viewModel.setNotificationsEnabled(enabled)
-            }
-          },
-          onCheckForUpdate = { viewModel.checkForUpdate() },
-          onToggleAnimations = { enabled -> viewModel.setAnimationsEnabled(enabled) },
-          onToggleHaptics = { enabled -> viewModel.setHapticsEnabled(enabled) },
-          onResetDataUsage = { viewModel.resetDataUsage() },
-          onRunDiagnostics = { viewModel.runDiagnostics() },
-          onShowMessage = { msg -> viewModel.showError(msg) },
-        )
+    fun formatDuration(elapsedMillis: Long): String {
+      val totalSeconds = (elapsedMillis / 1000L).coerceAtLeast(0L)
+      val hours = totalSeconds / 3600L
+      val minutes = (totalSeconds % 3600L) / 60L
+      val seconds = totalSeconds % 60L
+      return if (hours > 0L) {
+        String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+      } else {
+        String.format(Locale.US, "%02d:%02d", minutes, seconds)
       }
     }
   }
+
+  private lateinit var rootContainer: FrameLayout
+  private lateinit var webView: WebView
+  private lateinit var storage: ProfileStorage
+  private var pendingConnectProfile: VpnProfile? = null
+  private var notificationPromptedThisSession = false
+  private var connectedTickerJob: Job? = null
+  private var lastPushedSignature: String? = null
+
+  private val vpnPermissionLauncher =
+    registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+      val profile = pendingConnectProfile
+      pendingConnectProfile = null
+      if (result.resultCode == Activity.RESULT_OK && profile != null) {
+        startNativeVpn(profile)
+      } else {
+        val deniedMsg = getString(R.string.error_vpn_permission_denied)
+        VpnStateHolder.setError(deniedMsg)
+        pushStateToWebView("ERROR", deniedMsg)
+      }
+    }
+
+  private val notificationPermissionLauncher =
+    registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+      val profile = pendingConnectProfile ?: return@registerForActivityResult
+      launchVpnWithPermissionCheck(profile)
+    }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+    storage = ProfileStorage(applicationContext)
+
+    rootContainer =
+      FrameLayout(this).apply {
+        setBackgroundColor(Color.WHITE)
+        layoutParams =
+          ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+          )
+      }
+
+    ViewCompat.setOnApplyWindowInsetsListener(rootContainer) { view, insets ->
+      val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+      view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+      insets
+    }
+
+    webView =
+      WebView(this).apply {
+        layoutParams =
+          FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT,
+          )
+        setBackgroundColor(Color.WHITE)
+      }
+
+    configureWebView(webView)
+    rootContainer.addView(webView)
+    setContentView(rootContainer)
+
+    setupBackNavigation()
+    observeVpnStateForWebView()
+
+    loadRemoteUiWithCacheBusting()
+  }
+
+  @SuppressLint("SetJavaScriptEnabled")
+  private fun configureWebView(targetWebView: WebView) {
+    targetWebView.settings.apply {
+      javaScriptEnabled = true
+      domStorageEnabled = true
+      cacheMode = WebSettings.LOAD_DEFAULT
+      loadsImagesAutomatically = true
+      useWideViewPort = true
+      loadWithOverviewMode = true
+      allowFileAccess = false
+      allowContentAccess = false
+      mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+      setSupportZoom(false)
+      builtInZoomControls = false
+      displayZoomControls = false
+    }
+
+    val bridge =
+      AndroidBridge(
+        onConnectRequested = { profile -> handleConnectFromBridge(profile) },
+        onConnectError = { errorMsg ->
+          runOnUiThread {
+            VpnStateHolder.setError(errorMsg)
+            pushStateToWebView("ERROR", errorMsg)
+          }
+        },
+        onDisconnectRequested = {
+          runOnUiThread { HyperKhitVpnService.stop(applicationContext) }
+        },
+        onGetVpnStatus = { mapBridgeStatus(VpnStateHolder.connectionState.value) },
+        onOpenExternalUrl = { safeUrl -> runOnUiThread { openExternalBrowser(safeUrl) } },
+        onNativeSyncRequested = { handleNativeSyncRequest() },
+      )
+    targetWebView.addJavascriptInterface(bridge, "AndroidBridge")
+
+    targetWebView.webViewClient =
+      object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(
+          view: WebView?,
+          request: WebResourceRequest?,
+        ): Boolean {
+          val uri = request?.url ?: return false
+          val urlString = uri.toString()
+          if (urlString.startsWith("file:///android_asset/")) {
+            return false
+          }
+          val host = uri.host?.lowercase().orEmpty()
+          if (host == REMOTE_HOST || host == "www.$REMOTE_HOST") {
+            return false
+          }
+          AndroidBridge.sanitizeExternalUrl(urlString)?.let { openExternalBrowser(it) }
+          return true
+        }
+
+        override fun onReceivedError(
+          view: WebView?,
+          request: WebResourceRequest?,
+          error: WebResourceError?,
+        ) {
+          super.onReceivedError(view, request, error)
+          if (request?.isForMainFrame == true) {
+            triggerOfflineFallback(view)
+          }
+        }
+
+        override fun onReceivedHttpError(
+          view: WebView?,
+          request: WebResourceRequest?,
+          errorResponse: WebResourceResponse?,
+        ) {
+          super.onReceivedHttpError(view, request, errorResponse)
+          if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 200) >= 400) {
+            triggerOfflineFallback(view)
+          }
+        }
+
+        override fun onPageFinished(view: WebView?, url: String?) {
+          super.onPageFinished(view, url)
+          lastPushedSignature = null
+          emitCurrentVpnSnapshot()
+        }
+      }
+  }
+
+  private fun loadRemoteUiWithCacheBusting() {
+    val cacheBustUrl = buildCacheBustedRemoteUrl()
+    val noCacheHeaders =
+      mapOf(
+        "Cache-Control" to "no-cache, no-store, must-revalidate",
+        "Pragma" to "no-cache",
+      )
+    webView.loadUrl(cacheBustUrl, noCacheHeaders)
+  }
+
+  private fun triggerOfflineFallback(view: WebView?) {
+    val target = view ?: webView
+    if (target.url != LOCAL_FALLBACK_URL) {
+      target.loadUrl(LOCAL_FALLBACK_URL)
+    }
+  }
+
+  private fun setupBackNavigation() {
+    onBackPressedDispatcher.addCallback(
+      this,
+      object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+          if (::webView.isInitialized && webView.canGoBack()) {
+            webView.goBack()
+          } else {
+            isEnabled = false
+            onBackPressedDispatcher.onBackPressed()
+          }
+        }
+      },
+    )
+  }
+
+  private fun handleNativeSyncRequest() {
+    lifecycleScope.launch(Dispatchers.IO) {
+      val v2rayDeferred = async {
+        SubscriptionRepository.fetchRawText(SubscriptionRepository.DEFAULT_SUBSCRIPTION_URL)
+      }
+      val mecDeferred = async {
+        SubscriptionRepository.fetchRawText(SubscriptionRepository.DEFAULT_MEC_SUBSCRIPTION_URL)
+      }
+      val v2rayText = v2rayDeferred.await().getOrDefault("")
+      val mecText = mecDeferred.await().getOrDefault("")
+      val v2rayJs = JSONObject.quote(v2rayText)
+      val mecJs = JSONObject.quote(mecText)
+      val jsCall =
+        "if (typeof window.onNativeServersSync === 'function') { window.onNativeServersSync($v2rayJs, $mecJs); }"
+      if (::webView.isInitialized) {
+        webView.post { webView.evaluateJavascript(jsCall, null) }
+      }
+    }
+  }
+
+  private fun handleConnectFromBridge(profile: VpnProfile) {
+    lifecycleScope.launch(Dispatchers.IO) {
+      runCatching {
+        storage.replaceCategoryProfiles(profile.safeCategory, listOf(profile))
+        storage.selectProfile(profile.id)
+      }
+    }
+
+    runOnUiThread {
+      pendingConnectProfile = profile
+      if (
+        !notificationPromptedThisSession &&
+          Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+          ContextCompat.checkSelfPermission(
+            this@MainActivity,
+            Manifest.permission.POST_NOTIFICATIONS,
+          ) != PackageManager.PERMISSION_GRANTED
+      ) {
+        notificationPromptedThisSession = true
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+      } else {
+        launchVpnWithPermissionCheck(profile)
+      }
+    }
+  }
+
+  private fun launchVpnWithPermissionCheck(profile: VpnProfile) {
+    val prepareIntent = VpnService.prepare(this)
+    if (prepareIntent != null) {
+      pendingConnectProfile = profile
+      vpnPermissionLauncher.launch(prepareIntent)
+    } else {
+      pendingConnectProfile = null
+      startNativeVpn(profile)
+    }
+  }
+
+  private fun startNativeVpn(profile: VpnProfile) {
+    HyperKhitVpnService.start(applicationContext, profile)
+  }
+
+  private fun observeVpnStateForWebView() {
+    lifecycleScope.launch {
+      repeatOnLifecycle(Lifecycle.State.STARTED) {
+        combine(
+            VpnStateHolder.connectionState,
+            VpnStateHolder.lastError,
+            VpnStateHolder.activeServerName,
+            VpnStateHolder.connectedSinceMillis,
+            VpnStateHolder.trafficStats,
+          ) { state, error, serverName, connectedSince, stats ->
+            BridgeSyncSnapshot(state, error, serverName, connectedSince, stats)
+          }
+          .collect { snapshot ->
+            if (snapshot.state == ConnectionState.CONNECTED) {
+              ensureConnectedTickerRunning()
+            } else {
+              connectedTickerJob?.cancel()
+              connectedTickerJob = null
+            }
+            pushSnapshot(snapshot)
+          }
+      }
+    }
+  }
+
+  private fun ensureConnectedTickerRunning() {
+    if (connectedTickerJob?.isActive == true) return
+    connectedTickerJob =
+      lifecycleScope.launch {
+        while (isActive && VpnStateHolder.connectionState.value == ConnectionState.CONNECTED) {
+          emitCurrentVpnSnapshot()
+          delay(1_000L)
+        }
+      }
+  }
+
+  private fun emitCurrentVpnSnapshot() {
+    pushSnapshot(
+      BridgeSyncSnapshot(
+        state = VpnStateHolder.connectionState.value,
+        error = VpnStateHolder.lastError.value,
+        serverName = VpnStateHolder.activeServerName.value,
+        connectedSinceMillis = VpnStateHolder.connectedSinceMillis.value,
+        stats = VpnStateHolder.trafficStats.value,
+      )
+    )
+  }
+
+  private fun pushSnapshot(snapshot: BridgeSyncSnapshot) {
+    val serverLabel = snapshot.serverName?.takeIf { it.isNotBlank() } ?: "Hyper Khit"
+    val durationMillis =
+      snapshot.connectedSinceMillis?.let { (System.currentTimeMillis() - it).coerceAtLeast(0L) }
+        ?: 0L
+    val durationStr = formatDuration(durationMillis)
+    val downSpeed = TrafficFormatter.formatSpeed(snapshot.stats.downloadSpeedBytesPerSec)
+    val upSpeed = TrafficFormatter.formatSpeed(snapshot.stats.uploadSpeedBytesPerSec)
+
+    val (bridgeState, bridgeMessage) =
+      when (snapshot.state) {
+        ConnectionState.CONNECTING -> "CONNECTING" to "Connecting to $serverLabel..."
+        ConnectionState.CONNECTED ->
+          "CONNECTED" to "$serverLabel • $durationStr • ↓ $downSpeed ↑ $upSpeed"
+        ConnectionState.DISCONNECTING -> "DISCONNECTED" to "Disconnecting..."
+        ConnectionState.DISCONNECTED -> "DISCONNECTED" to "Disconnected"
+        ConnectionState.ERROR ->
+          "ERROR" to (snapshot.error?.takeIf { it.isNotBlank() } ?: "Connection failed.")
+      }
+
+    val signature =
+      "$bridgeState|$bridgeMessage|${snapshot.stats.totalDownloadBytes}|${snapshot.stats.totalUploadBytes}"
+    if (signature == lastPushedSignature) return
+    lastPushedSignature = signature
+
+    pushStateToWebView(
+      state = bridgeState,
+      message = bridgeMessage,
+      durationSeconds = durationMillis / 1000L,
+      serverName = serverLabel,
+      stats = snapshot.stats,
+    )
+  }
+
+  private fun pushStateToWebView(
+    state: String,
+    message: String,
+    durationSeconds: Long = 0L,
+    serverName: String = "",
+    stats: TrafficStats = TrafficStats(),
+  ) {
+    if (!::webView.isInitialized) return
+    val stateJs = JSONObject.quote(state)
+    val messageJs = JSONObject.quote(message)
+    val statsJson =
+      JSONObject()
+        .apply {
+          put("state", state)
+          put("message", message)
+          put("serverName", serverName)
+          put("durationSeconds", durationSeconds)
+          put("downloadBps", stats.downloadSpeedBytesPerSec)
+          put("uploadBps", stats.uploadSpeedBytesPerSec)
+          put("totalDownloadBytes", stats.totalDownloadBytes)
+          put("totalUploadBytes", stats.totalUploadBytes)
+        }
+        .toString()
+
+    val jsCall =
+      """
+      (function() {
+        if (typeof window.onVpnStateChanged === 'function') {
+          window.onVpnStateChanged($stateJs, $messageJs);
+        }
+        if (typeof window.onVpnStatsUpdated === 'function') {
+          window.onVpnStatsUpdated($statsJson);
+        }
+      })();
+      """
+        .trimIndent()
+
+    webView.post { webView.evaluateJavascript(jsCall, null) }
+  }
+
+  private fun openExternalBrowser(url: String) {
+    val intent =
+      Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+    runCatching { startActivity(intent) }
+      .onFailure {
+        Toast.makeText(this, "No app available to open link.", Toast.LENGTH_SHORT).show()
+      }
+  }
+
+  override fun onDestroy() {
+    connectedTickerJob?.cancel()
+    if (::webView.isInitialized) {
+      webView.removeJavascriptInterface("AndroidBridge")
+      webView.stopLoading()
+      rootContainer.removeView(webView)
+      webView.destroy()
+    }
+    super.onDestroy()
+  }
+
+  private data class BridgeSyncSnapshot(
+    val state: ConnectionState,
+    val error: String?,
+    val serverName: String?,
+    val connectedSinceMillis: Long?,
+    val stats: TrafficStats,
+  )
 }

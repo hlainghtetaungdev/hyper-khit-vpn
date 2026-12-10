@@ -23,5 +23,11 @@
 -dontwarn org.ietf.jgss.**
 -dontwarn java.lang.management.**
 
+# Keep WebView JavaScript Bridge interface and config parser
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep class com.hyperkhit.vpn.bridge.** { *; }
+
 # Preserve line numbers for readable stack traces
 -keepattributes SourceFile,LineNumberTable

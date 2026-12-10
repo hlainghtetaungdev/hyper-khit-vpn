@@ -53,6 +53,11 @@ object SubscriptionRepository {
       }
     }
 
+  suspend fun fetchRawText(url: String): Result<String> =
+    withContext(Dispatchers.IO) {
+      runCatching { downloadTextWithRedirects(url.trim()) }
+    }
+
   fun parseSubscriptionContent(rawBody: String): List<VpnProfile> {
     val cleaned = rawBody.trim().removePrefix("\uFEFF")
     if (cleaned.isEmpty()) return emptyList()
