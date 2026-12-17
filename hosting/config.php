@@ -39,12 +39,8 @@ function hk_load_config(): array
         'db_user' => $envOrLocal('HK_DB_USER', 'db_user', ''),
         'db_pass' => $envOrLocal('HK_DB_PASS', 'db_pass', ''),
         'api_xor_secret' => $envOrLocal('HK_API_XOR_SECRET', 'api_xor_secret', 'hsuhsumyat'),
-        'server_pepper' => $envOrLocal('HK_SERVER_PEPPER', 'server_pepper', ''),
         'admin_user' => $envOrLocal('HK_ADMIN_USER', 'admin_user', 'admin'),
         'admin_password_hash' => $envOrLocal('HK_ADMIN_PASSWORD_HASH', 'admin_password_hash', ''),
-        'offline_grace_hours' => max(1, (int)$envOrLocal('HK_OFFLINE_GRACE_HOURS', 'offline_grace_hours', '6')),
-        'rate_limit_max_attempts' => max(3, (int)$envOrLocal('HK_RATE_LIMIT_MAX', 'rate_limit_max_attempts', '8')),
-        'rate_limit_window_seconds' => max(60, (int)$envOrLocal('HK_RATE_LIMIT_WINDOW', 'rate_limit_window_seconds', '600')),
     ];
 
     return $cached;

@@ -5,7 +5,9 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.test.core.app.ApplicationProvider
 import com.hyperkhit.vpn.model.ConnectionState
+import com.hyperkhit.vpn.network.SubscriptionRepository
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,6 +32,8 @@ class HyperKhitRobolectricTest {
   fun `MainActivity configures full screen WebView with JS DOM storage AndroidBridge and remote URL`() {
     assertEquals("https://hyperkhitvpn.hlainghtetaung.com/", MainActivity.REMOTE_UI_URL)
     assertEquals("file:///android_asset/index.html", MainActivity.LOCAL_FALLBACK_URL)
+    assertEquals("https://api.hlainghtetaung.com/vpn-key/api.php", SubscriptionRepository.API_URL)
+    assertEquals(15L * 60L * 1000L, SubscriptionRepository.AUTO_UPDATE_INTERVAL_MS)
     val bustedUrl = MainActivity.buildCacheBustedRemoteUrl(1700000000000L)
     assertEquals("https://hyperkhitvpn.hlainghtetaung.com/?v=1700000000000", bustedUrl)
 
@@ -57,7 +61,7 @@ class HyperKhitRobolectricTest {
   }
 
   @Test
-  fun `bundled single-file offline fallback asset exists and uses encrypted api`() {
+  fun `bundled single-file offline fallback asset uses main subscription api with 15 min sync and no premium`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val assetFiles = context.assets.list("")?.toSet().orEmpty()
     assertTrue(assetFiles.contains("index.html"))
@@ -66,15 +70,18 @@ class HyperKhitRobolectricTest {
 
     val html = context.assets.open("index.html").bufferedReader().use { it.readText() }
     assertTrue(html.contains("HYPER KHIT"))
-    assertTrue(html.contains("https://hyperkhitvpn.hlainghtetaung.com/api.php"))
-    assertTrue(html.contains("hsuhsumyat"))
+    assertTrue(html.contains("https://api.hlainghtetaung.com/vpn-key/api.php"))
+    assertTrue(html.contains("15 * 60 * 1000"))
     assertTrue(html.contains("AndroidBridge"))
     assertTrue(html.contains("onVpnStateChanged"))
     assertTrue(html.contains("onNativeApiSync"))
     assertTrue(html.contains("pingServers"))
     assertTrue(html.contains("onServerPingUpdated"))
-    assertTrue(!html.contains("api.hlainghtetaung.com/vpn-key/api.php"))
-    assertTrue(!html.contains("raw.githubusercontent.com/hlainghtetaungdev/mec"))
+    assertFalse(html.contains("hyperkhitvpn.hlainghtetaung.com/api.php"))
+    assertFalse(html.contains("HK-VPN-"))
+    assertFalse(html.contains("activatePremium"))
+    assertFalse(html.contains("home-membership-strip"))
+    assertFalse(html.contains("raw.githubusercontent.com/hlainghtetaungdev/mec"))
   }
 
   private fun findWebView(group: ViewGroup?): WebView? {

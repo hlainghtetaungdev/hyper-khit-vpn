@@ -59,23 +59,6 @@
     .icon-btn.spinning svg { animation:spin .85s linear infinite; }
     .telegram-icon { color:#229ED9; }
 
-    .membership-strip {
-      width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px;
-      background:linear-gradient(135deg,#eef2ff 0%,#ffffff 100%);
-      border:1px solid #d4dcff; border-radius:18px; padding:11px 14px;
-      box-shadow:var(--shadow-sm); cursor:pointer; text-align:left;
-    }
-    .membership-strip.is-premium { background:linear-gradient(135deg,#0000ff 0%,#1d4ed8 100%); border-color:#0000ff; color:#fff; }
-    .membership-strip-left { display:flex; align-items:center; gap:10px; min-width:0; }
-    .membership-crown { width:34px; height:34px; border-radius:11px; background:#0000ff; color:#fff; display:grid; place-items:center; font-size:16px; flex-shrink:0; }
-    .membership-strip.is-premium .membership-crown { background:rgba(255,255,255,.22); color:#fff; }
-    .membership-strip-title { font-size:13px; font-weight:800; color:var(--ink); line-height:1.25; }
-    .membership-strip.is-premium .membership-strip-title { color:#fff; }
-    .membership-strip-sub { font-size:11.5px; color:var(--ink-secondary); margin-top:2px; }
-    .membership-strip.is-premium .membership-strip-sub { color:rgba(255,255,255,.86); }
-    .membership-strip-cta { padding:6px 11px; border-radius:999px; font-size:11px; font-weight:800; background:#0000ff; color:#fff; flex-shrink:0; white-space:nowrap; }
-    .membership-strip.is-premium .membership-strip-cta { background:#fff; color:#0000ff; }
-
     .hero-card {
       background:var(--surface); border:1px solid var(--border); border-radius:28px;
       padding:23px 16px 16px; box-shadow:var(--shadow-md); position:relative; overflow:hidden;
@@ -133,7 +116,6 @@
 
     .proto-badge { padding:4px 8px; border-radius:8px; font-size:10.5px; font-weight:800; letter-spacing:.4px; text-transform:uppercase; background:var(--ink); color:#fff; flex-shrink:0; }
     .proto-badge.is-ssh { background:var(--blue); }
-    .proto-badge.is-premium { background:linear-gradient(135deg,#0000ff,#2563eb); }
 
     .ping-badge { display:inline-flex; align-items:center; justify-content:center; padding:4px 8px; border-radius:8px; font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; background:var(--surface-soft); color:var(--ink-muted); border:1px solid var(--border); white-space:nowrap; }
     .ping-badge.is-good { background:var(--green-soft); border-color:rgba(5,150,105,.25); color:var(--green); }
@@ -156,7 +138,6 @@
     .server-list-item .server-card { flex:1; min-width:0; }
     .server-card { width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 12px; border:1px solid var(--border); border-radius:17px; background:var(--surface); text-align:left; cursor:pointer; min-height:72px; transition:border-color .16s ease, transform .14s ease; }
     .server-card.selected { border-color:var(--blue); box-shadow:0 0 0 1px var(--blue); background:var(--blue-soft); }
-    .server-card.is-locked { border-style:dashed; background:#f8faff; }
     .server-left { display:flex; align-items:center; gap:11px; min-width:0; flex:1; }
     .server-flag { width:43px; height:43px; border-radius:13px; font-size:22px; }
     .server-info { min-width:0; flex:1; }
@@ -165,7 +146,6 @@
     .server-right { display:flex; align-items:center; gap:6px; flex-shrink:0; }
     .check-circle { width:22px; height:22px; border-radius:50%; border:2px solid var(--border); display:flex; align-items:center; justify-content:center; background:#fff; color:#fff; font-size:12px; font-weight:800; }
     .server-card.selected .check-circle { border-color:var(--blue); background:var(--blue); }
-    .lock-pill { display:inline-flex; align-items:center; gap:4px; padding:4px 8px; border-radius:8px; font-size:10.5px; font-weight:800; background:#eef2ff; color:#0000ff; border:1px solid #c7d2fe; }
     .fav-btn { flex:none; width:42px; border:1px solid var(--border); border-radius:13px; background:var(--surface); color:var(--ink-muted); font-size:20px; }
     .fav-btn.on { color:#d99c00; }
     .server-label { display:inline-block; font-size:10px; font-weight:800; padding:3px 6px; border-radius:7px; background:var(--blue-soft); color:var(--blue); margin:3px 4px 0 0; max-width:130px; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; }
@@ -183,25 +163,6 @@
     .feature-btn.primary { background:var(--blue); color:#fff; border-color:var(--blue); }
     .feature-btn:disabled { opacity:.5; cursor:not-allowed; }
     .feature-input { width:100%; padding:11px 12px; min-height:42px; border-radius:12px; border:1px solid var(--border); background:var(--surface); color:var(--ink); font-size:13px; }
-
-    .premium-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
-    .status-chip { display:inline-flex; align-items:center; gap:5px; padding:5px 11px; border-radius:999px; font-size:11px; font-weight:800; text-transform:uppercase; }
-    .status-chip.free { background:#f1f5f9; color:#475569; }
-    .status-chip.active { background:#dcfce7; color:#15803d; }
-    .status-chip.expired { background:#fef3c7; color:#b45309; }
-    .status-chip.revoked { background:#fee2e2; color:#b91c1c; }
-    .device-id-box { display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--surface-soft); border:1px solid var(--border); border-radius:13px; padding:9px 11px; margin-bottom:12px; }
-    .device-id-code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px; font-weight:700; color:var(--ink); word-break:break-all; }
-    .copy-mini-btn { padding:6px 11px; border-radius:9px; border:1px solid var(--border); background:#fff; color:var(--blue); font-size:11.5px; font-weight:800; cursor:pointer; flex-shrink:0; }
-    .activation-form { display:flex; gap:8px; margin-bottom:10px; }
-    .activation-form input { flex:1; min-width:0; text-transform:uppercase; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-weight:700; letter-spacing:.6px; }
-    .premium-feedback { padding:10px 12px; border-radius:12px; font-size:12px; font-weight:700; margin-bottom:10px; line-height:1.45; }
-    .premium-feedback.ok { background:#dcfce7; color:#166534; border:1px solid #bbf7d0; }
-    .premium-feedback.err { background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; }
-    .premium-meta-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 12px; }
-    .premium-meta-box { background:var(--surface-soft); border-radius:12px; padding:10px; }
-    .premium-meta-box small { display:block; font-size:10.5px; color:var(--ink-muted); font-weight:700; }
-    .premium-meta-box strong { display:block; font-size:13px; color:var(--ink); margin-top:3px; }
 
     .history-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:10px 0; }
     .history-metric { border-radius:12px; background:var(--surface-soft); padding:12px; min-width:0; }
@@ -253,8 +214,7 @@
     .no-motion *, .no-motion *:before, .no-motion *:after { animation:none!important; transition:none!important; }
     .theme-dark { --bg:#101827; --surface:#172236; --surface-soft:#223049; --ink:#eef3ff; --ink-secondary:#bac7dc; --ink-muted:#a5b4cc; --border:#30415c; --blue-soft:#263759; --blue:#8ab4ff; --blue-dark:#4878cf; --blue-deep:#c8d9ff; }
     .theme-dark body,.theme-dark .app-shell { background:var(--bg); color:var(--ink); }
-    .theme-dark .bottom-nav,.theme-dark .server-card,.theme-dark .selected-pill,.theme-dark .stat-box,.theme-dark .stats-grid,.theme-dark .icon-btn,.theme-dark .inbox-empty,.theme-dark .message-card,.theme-dark .popup-card,.theme-dark .hero-card,.theme-dark .copy-mini-btn { background:var(--surface); color:var(--ink); border-color:var(--border); }
-    .theme-dark .membership-strip:not(.is-premium) { background:linear-gradient(135deg,#1d2d4a 0%,#172236 100%); border-color:var(--border); }
+    .theme-dark .bottom-nav,.theme-dark .server-card,.theme-dark .selected-pill,.theme-dark .stat-box,.theme-dark .stats-grid,.theme-dark .icon-btn,.theme-dark .inbox-empty,.theme-dark .message-card,.theme-dark .popup-card,.theme-dark .hero-card { background:var(--surface); color:var(--ink); border-color:var(--border); }
     .theme-dark .filter-bar,.theme-dark .server-flag,.theme-dark .selected-flag { background:var(--surface-soft); }
     .theme-dark .filter-tab.active { background:var(--surface); color:var(--blue); }
     .theme-dark .hero-card::before { background:radial-gradient(ellipse at 50% 25%,#30496f 0,transparent 65%); }
@@ -273,7 +233,6 @@
       .topbar-actions { gap:4px; }
       .server-toolbar .filter-tab { padding:8px 5px; font-size:11px; }
       .server-card { padding:10px 8px; gap:5px; }
-      .activation-form { flex-direction:column; }
     }
     @keyframes spin { to { transform:rotate(360deg); } }
     @keyframes spinSlow { to { transform:rotate(360deg); } }
@@ -299,17 +258,6 @@
     <div id="maintenance-banner" role="status" hidden></div>
 
     <section id="screen-home" class="screen active" aria-label="Home">
-      <button id="home-membership-strip" class="membership-strip" type="button">
-        <div class="membership-strip-left">
-          <span class="membership-crown" aria-hidden="true">✦</span>
-          <div>
-            <div id="home-membership-title" class="membership-strip-title">Free Plan</div>
-            <div id="home-membership-sub" class="membership-strip-sub">Activate HK-VPN-XXXXXX key to unlock Premium</div>
-          </div>
-        </div>
-        <span id="home-membership-cta" class="membership-strip-cta" data-i18n="activateBtn">Upgrade</span>
-      </button>
-
       <section class="hero-card">
         <div class="hero-eyebrow" data-i18n="tunnel">Tunnel Protection</div>
         <h1 id="hero-status" class="hero-status">Unprotected</h1>
@@ -346,7 +294,6 @@
         <div class="filter-bar" role="tablist" aria-label="Server Protocol Filter">
           <button class="filter-tab active" type="button" data-filter="v2ray">All Sim &amp; Wifi</button>
           <button class="filter-tab" type="button" data-filter="ssh">MEC</button>
-          <button class="filter-tab" type="button" data-filter="premium">Premium</button>
         </div>
         <button id="btn-ping" class="mini-btn" type="button" aria-label="Test server ping">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
@@ -364,28 +311,6 @@
     </section>
 
     <section id="screen-settings" class="screen" aria-label="Settings" hidden>
-      <section id="premium-settings-panel" class="feature-panel">
-        <div class="premium-card-head">
-          <h2 style="margin:0" data-i18n="premiumTitle">Premium Membership</h2>
-          <span id="settings-premium-badge" class="status-chip free">FREE</span>
-        </div>
-        <div class="device-id-box">
-          <div><small style="display:block;font-size:10px;color:var(--ink-muted);font-weight:700" data-i18n="deviceIdLabel">DEVICE ID</small><span id="settings-device-id" class="device-id-code">HK-LOADING</span></div>
-          <button id="settings-copy-device" class="copy-mini-btn" type="button">Copy</button>
-        </div>
-        <div id="settings-premium-details" class="premium-meta-grid" hidden>
-          <div class="premium-meta-box"><small data-i18n="pkgLabel">Package</small><strong id="settings-pkg-name">--</strong></div>
-          <div class="premium-meta-box"><small data-i18n="remLabel">Remaining</small><strong id="settings-rem-days">--</strong></div>
-          <div class="premium-meta-box"><small data-i18n="actLabel">Activated</small><strong id="settings-act-date">--</strong></div>
-          <div class="premium-meta-box"><small data-i18n="expLabel">Expires</small><strong id="settings-exp-date">--</strong></div>
-        </div>
-        <div class="feature-actions">
-          <button id="btn-open-premium-modal" class="feature-btn primary" type="button" data-i18n="enterKeyBtn">Activate / Renew Key</button>
-          <button id="btn-refresh-premium-settings" class="feature-btn" type="button" data-i18n="refreshStatus">Refresh Status</button>
-          <button id="btn-contact-admin-settings" class="feature-btn" type="button" data-i18n="contactAdmin">Contact Admin</button>
-        </div>
-      </section>
-
       <section class="feature-panel"><h2 data-i18n="connection">Connection</h2>
         <label class="settings-line" id="pref-smart-row"><span data-i18n="smart">Smart Connect</span><input id="pref-smart" type="checkbox"></label>
         <label class="settings-line" id="pref-autoConnect-row"><span data-i18n="autoConnect">Auto Connect on UI launch</span><input id="pref-autoConnect" type="checkbox"></label>
@@ -415,38 +340,6 @@
       </section>
     </div>
 
-    <div id="premium-overlay" class="popup-overlay" hidden>
-      <section class="popup-card" role="dialog" aria-modal="true" aria-labelledby="premium-modal-title">
-        <button id="premium-close" class="popup-close" type="button" aria-label="Close Premium Membership">×</button>
-        <div class="premium-card-head" style="padding-right:28px">
-          <h2 id="premium-modal-title" style="margin:0" data-i18n="premiumTitle">Premium Membership</h2>
-          <span id="modal-premium-badge" class="status-chip free">FREE</span>
-        </div>
-        <p id="modal-premium-subtitle" class="feature-note" style="margin-bottom:12px">Bind your Device ID with an activation key (HK-VPN-XXXXXX) to unlock high-speed Premium servers.</p>
-        <div class="device-id-box">
-          <div><small style="display:block;font-size:10px;color:var(--ink-muted);font-weight:700" data-i18n="deviceIdLabel">DEVICE ID</small><span id="modal-device-id" class="device-id-code">HK-LOADING</span></div>
-          <button id="modal-copy-device" class="copy-mini-btn" type="button">Copy</button>
-        </div>
-        <div id="modal-premium-details" class="premium-meta-grid" hidden>
-          <div class="premium-meta-box"><small data-i18n="pkgLabel">Package</small><strong id="modal-pkg-name">--</strong></div>
-          <div class="premium-meta-box"><small data-i18n="remLabel">Remaining</small><strong id="modal-rem-days">--</strong></div>
-          <div class="premium-meta-box"><small data-i18n="actLabel">Activated</small><strong id="modal-act-date">--</strong></div>
-          <div class="premium-meta-box"><small data-i18n="expLabel">Expires</small><strong id="modal-exp-date">--</strong></div>
-        </div>
-        <label for="input-activation-key" style="display:block;font-size:11.5px;font-weight:800;color:var(--ink-secondary);margin-bottom:6px" data-i18n="keyInputLabel">Activation Key</label>
-        <div class="activation-form">
-          <input id="input-activation-key" class="feature-input" type="text" maxlength="16" placeholder="HK-VPN-XXXXXX" autocomplete="off" autocapitalize="characters">
-          <button id="btn-activate-premium" class="feature-btn primary" type="button" data-i18n="activateAction">Activate</button>
-        </div>
-        <div id="premium-feedback" class="premium-feedback" hidden></div>
-        <div class="feature-actions" style="margin-top:8px">
-          <button id="btn-renew-premium" class="feature-btn" type="button" hidden data-i18n="renewAction">Renew Premium</button>
-          <button id="btn-refresh-premium" class="feature-btn" type="button" data-i18n="refreshStatus">Refresh Status</button>
-          <button id="btn-contact-admin" class="feature-btn" type="button" data-i18n="contactAdmin">Contact Admin</button>
-        </div>
-      </section>
-    </div>
-
     <nav class="bottom-nav d-flex" aria-label="Main navigation">
       <button type="button" data-screen="home" class="nav-item active" aria-current="page"><span class="nav-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg></span><span>Home</span></button>
       <button type="button" data-screen="servers" class="nav-item" aria-current="false"><span class="nav-icon"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/></svg></span><span>Server</span></button>
@@ -458,10 +351,10 @@
     (function () {
       "use strict";
 
-      const API_URL = "https://hyperkhitvpn.hlainghtetaung.com/api.php";
-      const PUBLIC_URL = API_URL + "?view=public";
+      const API_URL = "https://api.hlainghtetaung.com/vpn-key/api.php";
+      const AUTO_SYNC_INTERVAL_MS = 15 * 60 * 1000;
       const API_XOR_KEY = "hsuhsumyat";
-      const CACHE_STORAGE_KEY = "hyperkhit_decoded_api_cache_v1";
+      const CACHE_STORAGE_KEY = "hyperkhit_decoded_api_cache_v2";
       const SELECTED_ID_STORAGE_KEY = "hyperkhit_selected_server_id_v1";
 
       const DEFAULT_REMOTE = {
@@ -521,15 +414,12 @@
       let history = loadJson("history", { sessions: [], days: {} });
       let lastSession = loadJson("lastSession", null);
       let remote = { ...DEFAULT_REMOTE, ...loadJson("remote", {}) };
-      let publicFreeRows = null;
-      let publicPremiumRows = null;
       let nativeReady = false;
       let autoDone = false;
       let smartPending = false;
       let pingTimer = null;
       let graphSamples = [];
       let lastGraphAt = 0;
-      let lastDirectorySig = "";
 
       const byId = id => document.getElementById(id);
       const enabled = key => String(remote["feature_" + key]) !== "0";
@@ -555,7 +445,6 @@
         vpnState: "DISCONNECTED",
         vpnMessage: "Select a server and tap Connect",
         servers: [],
-        premiumServers: [],
         pingMap: {},
         isPinging: false,
         inbox: [],
@@ -577,19 +466,7 @@
         isSyncing: false,
         durationSeconds: 0,
         downloadBps: 0,
-        uploadBps: 0,
-        premium: {
-          deviceId: "",
-          isPremium: false,
-          status: "FREE",
-          packageName: "",
-          activatedAt: "",
-          expiresAt: "",
-          expiresAtEpochMs: 0,
-          remainingDays: 0,
-          message: ""
-        },
-        premiumActivating: false
+        uploadBps: 0
       };
 
       const el = {
@@ -629,34 +506,11 @@
       }
 
       function allServers() {
-        const seen = new Set();
-        const combined = [];
-        for (const s of state.servers) {
-          if (s && s.id && !seen.has(s.id)) {
-            seen.add(s.id);
-            combined.push(s);
-          }
-        }
-        for (const p of state.premiumServers) {
-          if (p && p.id && !seen.has(p.id)) {
-            seen.add(p.id);
-            combined.push(p);
-          }
-        }
-        return combined;
-      }
-
-      function isPremiumServer(s) {
-        return Boolean(s && s.access_tier === "premium");
+        return state.servers;
       }
 
       function available(s) {
-        if (!s || s.maintenance || maintenance()) return false;
-        if (isPremiumServer(s)) {
-          return Boolean(state.premium.isPremium) && !s.locked;
-        }
-        if (s.metadataOnly) return false;
-        return publicFreeRows === null || (publicFreeRows.has(s.id) && !publicFreeRows.get(s.id).maintenance);
+        return Boolean(s && !s.maintenance && !maintenance() && !s.metadataOnly);
       }
 
       function isSafeExternalUrl(raw) {
@@ -737,37 +591,34 @@
         return "v2ray";
       }
 
-      function normalizeServer(raw, index, metadataOnly = false) {
+      function normalizeServer(raw, index) {
         if (!raw || typeof raw !== "object") return null;
         const protocol = String(raw.protocol || "").trim().toLowerCase();
-        const tier = String(raw.access_tier || "free").trim().toLowerCase() === "premium" ? "premium" : "free";
         const rawUri = String(raw.raw_uri || raw.rawLink || raw.uri || raw.link || "").trim();
         const isSsh = protocol === "ssh" || protocol === "ssh-payload" || protocol === "mec ssh";
-        if (tier !== "premium" && !metadataOnly && !isSsh && !rawUri) return null;
-        if (tier !== "premium" && !metadataOnly && isSsh && (!raw.host || !raw.username || !raw.payload)) return null;
+        if (!isSsh && !rawUri) return null;
+        if (isSsh && (!raw.host || !raw.username || !raw.payload)) return null;
 
         const id = raw.id !== undefined && raw.id !== null && String(raw.id).trim() !== ""
           ? String(raw.id).trim()
-          : (tier === "premium" ? "prem_" + index : (isSsh ? "ssh_" + index : "v2_" + index));
+          : (isSsh ? "ssh_" + index : "v2_" + index);
 
         return {
           id: id,
-          name: String(raw.name || (tier === "premium" ? "Premium " + (index + 1) : (isSsh ? "MEC Server " + (index + 1) : "Server " + (index + 1)))).trim(),
+          name: String(raw.name || (isSsh ? "MEC Server " + (index + 1) : "Server " + (index + 1))).trim(),
           protocol: isSsh ? "ssh" : (protocol || detectSchemeProtocol(rawUri)),
           country: String(raw.country || (isSsh ? "MEC" : "Global")).trim(),
-          access_tier: tier,
-          locked: tier === "premium" ? Boolean(raw.locked ?? !state.premium.isPremium) : false,
-          metadataOnly: metadataOnly || tier === "premium",
+          metadataOnly: false,
           priority: Number(raw.priority) || 0,
           recommended: parseIsActive(raw.recommended),
           tag: String(raw.tag || ""),
           maintenance: parseIsActive(raw.maintenance),
-          raw_uri: tier === "premium" ? "" : rawUri,
-          host: tier === "premium" ? "" : String(raw.host || "").trim(),
-          port: tier === "premium" ? 0 : Number(raw.port || 80),
-          username: tier === "premium" ? "" : String(raw.username || "").trim(),
-          password: tier === "premium" ? "" : String(raw.password || ""),
-          payload: tier === "premium" ? "" : String(raw.payload || "")
+          raw_uri: rawUri,
+          host: String(raw.host || "").trim(),
+          port: Number(raw.port || 80),
+          username: String(raw.username || "").trim(),
+          password: String(raw.password || ""),
+          payload: String(raw.payload || "")
         };
       }
 
@@ -812,9 +663,6 @@
         el.btnPing.classList.add("spinning");
         const targets = usable.map(s => {
           state.pingMap[s.id] = "measuring";
-          if (isPremiumServer(s)) {
-            return { id: s.id, access_tier: "premium" };
-          }
           return s.protocol === "ssh"
             ? { id: s.id, host: s.host, port: s.port }
             : { id: s.id, raw_uri: s.raw_uri };
@@ -831,8 +679,7 @@
       }
 
       function pingAllServers(force) {
-        const list = state.filter === "premium" ? state.premiumServers : state.servers;
-        pingServers(list, force);
+        pingServers(state.servers, force);
       }
 
       function applyDecodedJson(decodedJson, fromCache) {
@@ -848,14 +695,13 @@
         const rawServers = Array.isArray(parsed.servers) ? parsed.servers : [];
         const normalized = [];
         for (let i = 0; i < rawServers.length; i++) {
-          const item = normalizeServer(rawServers[i], i, false);
-          if (item && item.access_tier !== "premium") normalized.push(item);
+          const item = normalizeServer(rawServers[i], i);
+          if (item) normalized.push(item);
         }
 
         state.lastDecodedJson = trimmed;
         state.servers = normalized;
         if (parsed.settings && !fromCache) applyRemote(parsed.settings);
-        mergeMetadata();
         nativeReady = true;
         if (!state.noticeLoaded) applyNotices(parsed, !fromCache);
 
@@ -889,8 +735,6 @@
       }
 
       function matchesCurrentTab(s) {
-        if (state.filter === "premium") return isPremiumServer(s);
-        if (isPremiumServer(s)) return false;
         return (state.filter === "ssh") === (s.protocol === "ssh");
       }
 
@@ -898,8 +742,7 @@
         const q = (byId("server-search")?.value || "").trim().toLowerCase();
         const country = byId("country-filter")?.value || "";
         const fav = enabled("favorites") && byId("favorites-filter")?.checked;
-        const source = state.filter === "premium" ? state.premiumServers : state.servers;
-        const list = source.filter(s =>
+        const list = state.servers.filter(s =>
           matchesCurrentTab(s) &&
           (!country || s.country === country) &&
           (!q || (s.name + " " + s.country + " " + s.protocol + " " + s.tag).toLowerCase().includes(q)) &&
@@ -941,13 +784,6 @@
         if (val < 1024 ** 2) return (val / 1024).toFixed(1) + " KB";
         if (val < 1024 ** 3) return (val / 1024 ** 2).toFixed(2) + " MB";
         return (val / 1024 ** 3).toFixed(2) + " GB";
-      }
-
-      function formatDateOnly(iso) {
-        if (!iso) return "--";
-        const d = new Date(iso);
-        if (Number.isNaN(d.getTime())) return String(iso).slice(0, 16);
-        return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
       }
 
       function noticeKey(n) {
@@ -1044,155 +880,6 @@
         byId("popup-close").focus();
       }
 
-      // --- Premium Membership UI helpers ---
-      function setStatusChip(chipEl, statusStr) {
-        if (!chipEl) return;
-        const upper = String(statusStr || "FREE").toUpperCase();
-        chipEl.classList.remove("free", "active", "expired", "revoked");
-        if (upper === "ACTIVE") {
-          chipEl.classList.add("active");
-          chipEl.textContent = prefs.lang === "my" ? "ACTIVE" : "ACTIVE";
-        } else if (upper === "EXPIRED") {
-          chipEl.classList.add("expired");
-          chipEl.textContent = "EXPIRED";
-        } else if (upper === "REVOKED") {
-          chipEl.classList.add("revoked");
-          chipEl.textContent = "REVOKED";
-        } else {
-          chipEl.classList.add("free");
-          chipEl.textContent = "FREE";
-        }
-      }
-
-      function renderMembershipUI() {
-        const p = state.premium;
-        const devId = p.deviceId || "HK-UNBOUND";
-        byId("settings-device-id").textContent = devId;
-        byId("modal-device-id").textContent = devId;
-
-        const strip = byId("home-membership-strip");
-        const stripTitle = byId("home-membership-title");
-        const stripSub = byId("home-membership-sub");
-        const stripCta = byId("home-membership-cta");
-        strip.classList.toggle("is-premium", Boolean(p.isPremium));
-
-        if (p.isPremium) {
-          stripTitle.textContent = prefs.lang === "my"
-            ? "Premium အဖွဲ့ဝင် (" + (p.packageName || "Active") + ")"
-            : "Premium Active (" + (p.packageName || "Member") + ")";
-          stripSub.textContent = prefs.lang === "my"
-            ? p.remainingDays + " ရက်ကျန် • " + formatDateOnly(p.expiresAt) + " အထိ"
-            : p.remainingDays + " day" + (p.remainingDays === 1 ? "" : "s") + " left · Expires " + formatDateOnly(p.expiresAt);
-          stripCta.textContent = prefs.lang === "my" ? "စီမံရန်" : "Manage";
-        } else if (p.status === "EXPIRED" || p.status === "REVOKED") {
-          stripTitle.textContent = p.status === "REVOKED"
-            ? (prefs.lang === "my" ? "Premium ပိတ်သိမ်းခံရသည်" : "Premium Revoked")
-            : (prefs.lang === "my" ? "Premium သက်တမ်းကုန်ဆုံးပါပြီ" : "Premium Expired");
-          stripSub.textContent = prefs.lang === "my"
-            ? "Key အသစ်ထည့်၍ သက်တမ်းတိုးပါ"
-            : "Enter a new HK-VPN-XXXXXX key to renew";
-          stripCta.textContent = prefs.lang === "my" ? "သက်တမ်းတိုး" : "Renew";
-        } else {
-          stripTitle.textContent = prefs.lang === "my" ? "Free အစီအစဉ်" : "Free Plan";
-          stripSub.textContent = prefs.lang === "my"
-            ? "Premium Server များသုံးရန် HK-VPN-XXXXXX Key ထည့်ပါ"
-            : "Activate HK-VPN-XXXXXX key to unlock Premium";
-          stripCta.textContent = prefs.lang === "my" ? "Upgrade လုပ်ရန်" : "Upgrade";
-        }
-
-        setStatusChip(byId("settings-premium-badge"), p.status);
-        setStatusChip(byId("modal-premium-badge"), p.status);
-
-        const showMeta = p.isPremium || Boolean(p.expiresAt);
-        byId("settings-premium-details").hidden = !showMeta;
-        byId("modal-premium-details").hidden = !showMeta;
-        if (showMeta) {
-          const pkgText = p.packageName || "Premium";
-          const remText = p.isPremium ? (p.remainingDays + " d") : "0 d";
-          const actText = formatDateOnly(p.activatedAt);
-          const expText = formatDateOnly(p.expiresAt);
-          byId("settings-pkg-name").textContent = pkgText;
-          byId("settings-rem-days").textContent = remText;
-          byId("settings-act-date").textContent = actText;
-          byId("settings-exp-date").textContent = expText;
-          byId("modal-pkg-name").textContent = pkgText;
-          byId("modal-rem-days").textContent = remText;
-          byId("modal-act-date").textContent = actText;
-          byId("modal-exp-date").textContent = expText;
-        }
-
-        byId("btn-renew-premium").hidden = !p.isPremium && p.status !== "EXPIRED";
-        byId("modal-premium-subtitle").textContent = p.isPremium
-          ? "Your Device ID is bound to an active Premium plan. You can also apply a renewal key below."
-          : (p.message || "Bind your Device ID with an activation key (HK-VPN-XXXXXX) to unlock high-speed Premium servers.");
-      }
-
-      function showPremiumFeedback(msg, isOk) {
-        const box = byId("premium-feedback");
-        if (!msg) { box.hidden = true; return; }
-        box.hidden = false;
-        box.className = "premium-feedback " + (isOk ? "ok" : "err");
-        box.textContent = msg;
-      }
-
-      function openPremiumModal(optionalMessage) {
-        if (optionalMessage) showPremiumFeedback(optionalMessage, false);
-        else byId("premium-feedback").hidden = true;
-        renderMembershipUI();
-        byId("premium-overlay").hidden = false;
-        byId("input-activation-key").focus();
-      }
-
-      function closePremiumModal() {
-        byId("premium-overlay").hidden = true;
-      }
-
-      function copyDeviceId(btnEl) {
-        const id = state.premium.deviceId;
-        if (!id) return;
-        const done = () => {
-          const orig = btnEl.textContent;
-          btnEl.textContent = "Copied!";
-          setTimeout(() => { btnEl.textContent = orig; }, 1400);
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(id).then(done).catch(() => fallbackCopy(id, done));
-        } else {
-          fallbackCopy(id, done);
-        }
-      }
-
-      function fallbackCopy(text, cb) {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand("copy"); } catch (_) {}
-        document.body.removeChild(ta);
-        if (cb) cb();
-      }
-
-      function submitActivationKey() {
-        const input = byId("input-activation-key");
-        const key = String(input.value || "").trim().toUpperCase();
-        input.value = key;
-        if (!/^HK-VPN-[A-Z0-9]{6}$/.test(key)) {
-          showPremiumFeedback("Invalid format. Enter key as HK-VPN-XXXXXX (6 uppercase letters/digits).", false);
-          return;
-        }
-        if (!window.AndroidBridge || typeof window.AndroidBridge.activatePremium !== "function") {
-          showPremiumFeedback("Open the Hyper Khit Android app to activate a device-bound Premium key.", false);
-          return;
-        }
-        state.premiumActivating = true;
-        byId("btn-activate-premium").disabled = true;
-        byId("btn-activate-premium").textContent = "Activating...";
-        showPremiumFeedback("", false);
-        window.AndroidBridge.activatePremium(key);
-      }
-
       function renderHeroAndStatus() {
         const s = state.vpnState;
         byId("smart-now").disabled = maintenance() || s === "CONNECTED" || s === "CONNECTING" || smartPending;
@@ -1237,28 +924,22 @@
         if (sel) {
           paintFlag(el.selectedFlag, sel);
           el.selectedName.textContent = sel.name;
-          el.selectedSub.textContent = isPremiumServer(sel)
-            ? (sel.country || "Global") + " · Premium" + (sel.locked ? " (Locked)" : "")
-            : (sel.protocol === "ssh" ? "MEC" : (sel.country || "Global") + " • " + sel.protocol.toUpperCase());
+          el.selectedSub.textContent = sel.protocol === "ssh" ? "MEC" : (sel.country || "Global") + " • " + sel.protocol.toUpperCase();
           applyPingBadge(el.selectedPing, state.pingMap[sel.id]);
-          el.selectedProto.textContent = isPremiumServer(sel)
-            ? "PREMIUM"
-            : (sel.protocol === "ssh" ? "MEC SSH" : sel.protocol.toUpperCase());
-          el.selectedProto.classList.toggle("is-ssh", sel.protocol === "ssh" && !isPremiumServer(sel));
-          el.selectedProto.classList.toggle("is-premium", isPremiumServer(sel));
+          el.selectedProto.textContent = sel.protocol === "ssh" ? "MEC SSH" : sel.protocol.toUpperCase();
+          el.selectedProto.classList.toggle("is-ssh", sel.protocol === "ssh");
         } else {
           paintFlag(el.selectedFlag, null);
           el.selectedName.textContent = state.isSyncing ? "Syncing servers..." : "No server loaded";
           el.selectedSub.textContent = "Tap refresh to fetch servers";
           applyPingBadge(el.selectedPing, null);
           el.selectedProto.textContent = "--";
-          el.selectedProto.classList.remove("is-ssh", "is-premium");
+          el.selectedProto.classList.remove("is-ssh");
         }
       }
 
       function renderServerList() {
-        const source = state.filter === "premium" ? state.premiumServers : state.servers;
-        populateSelect(byId("country-filter"), [...new Set(source.map(s => s.country).filter(Boolean))].sort(), "All countries");
+        populateSelect(byId("country-filter"), [...new Set(state.servers.map(s => s.country).filter(Boolean))].sort(), "All countries");
         const list = getFilteredServers();
         byId("server-count-label").textContent = list.length + " server" + (list.length === 1 ? "" : "s");
 
@@ -1272,9 +953,7 @@
           const msg = document.createElement("div");
           msg.textContent = state.isSyncing
             ? "Syncing server directory..."
-            : (state.filter === "premium"
-              ? "No Premium servers published yet."
-              : "No servers available in this category.");
+            : "No servers available in this category.";
           empty.appendChild(msg);
 
           if (!state.isSyncing) {
@@ -1293,16 +972,13 @@
         for (let i = 0; i < list.length; i++) {
           const srv = list[i];
           const isSelected = srv.id === state.selectedServerId;
-          const isPrem = isPremiumServer(srv);
-          const isLocked = isPrem && (srv.locked || !state.premium.isPremium);
 
           const card = document.createElement("button");
           card.type = "button";
-          card.className = "server-card" + (isSelected ? " selected" : "") + (isLocked ? " is-locked" : "");
+          card.className = "server-card" + (isSelected ? " selected" : "");
           card.setAttribute("data-id", srv.id);
           const isMaint = Boolean(srv.maintenance || maintenance());
-          const missingPublicFree = !isPrem && publicFreeRows !== null && !publicFreeRows.has(srv.id);
-          card.disabled = isMaint || missingPublicFree;
+          card.disabled = isMaint;
           if (card.disabled) card.title = "Unavailable / maintenance";
 
           const left = document.createElement("div");
@@ -1321,9 +997,7 @@
 
           const meta = document.createElement("div");
           meta.className = "server-meta";
-          meta.textContent = isPrem
-            ? ((srv.country || "Global") + " · " + (isLocked ? "Tap to Activate Premium" : "High-Speed Encrypted Tunnel"))
-            : (srv.protocol === "ssh" ? "MEC" : (srv.country || "Global") + " • Encrypted Tunnel");
+          meta.textContent = srv.protocol === "ssh" ? "MEC" : (srv.country || "Global") + " • Encrypted Tunnel";
 
           info.appendChild(name);
           info.appendChild(meta);
@@ -1345,25 +1019,18 @@
           const right = document.createElement("div");
           right.className = "server-right";
 
-          if (isLocked) {
-            const lockPill = document.createElement("span");
-            lockPill.className = "lock-pill";
-            lockPill.textContent = "🔒 VIP";
-            right.appendChild(lockPill);
-          } else {
-            const ping = document.createElement("span");
-            ping.className = "ping-badge";
-            applyPingBadge(ping, state.pingMap[srv.id]);
-            right.appendChild(ping);
-          }
+          const ping = document.createElement("span");
+          ping.className = "ping-badge";
+          applyPingBadge(ping, state.pingMap[srv.id]);
+          right.appendChild(ping);
 
           const badge = document.createElement("span");
-          badge.className = "proto-badge" + (isPrem ? " is-premium" : (srv.protocol === "ssh" ? " is-ssh" : ""));
-          badge.textContent = isPrem ? "VIP" : (srv.protocol === "ssh" ? "SSH" : srv.protocol.toUpperCase());
+          badge.className = "proto-badge" + (srv.protocol === "ssh" ? " is-ssh" : "");
+          badge.textContent = srv.protocol === "ssh" ? "SSH" : srv.protocol.toUpperCase();
 
           const check = document.createElement("div");
           check.className = "check-circle";
-          if (isSelected && !isLocked) check.textContent = "✓";
+          if (isSelected) check.textContent = "✓";
 
           right.appendChild(badge);
           right.appendChild(check);
@@ -1371,10 +1038,6 @@
           card.appendChild(right);
 
           card.addEventListener("click", function () {
-            if (isLocked) {
-              openPremiumModal("Activate an HK-VPN-XXXXXX key to unlock " + srv.name + ".");
-              return;
-            }
             onSelectServer(srv);
             showScreen("home");
           });
@@ -1401,7 +1064,6 @@
       }
 
       function renderAll() {
-        renderMembershipUI();
         renderNotification();
         renderHeroAndStatus();
         renderServerList();
@@ -1438,36 +1100,8 @@
           renderHeroAndStatus();
           return;
         }
-        if (isPremiumServer(server)) {
-          if (!state.premium.isPremium || server.locked) {
-            openPremiumModal("Active Premium membership required for " + server.name + ".");
-            return;
-          }
-          if (server.maintenance || maintenance()) {
-            state.vpnState = "ERROR";
-            state.vpnMessage = "Server unavailable or maintenance.";
-            renderHeroAndStatus();
-            return;
-          }
-          state.selectedServerId = server.id;
-          safeLocalSet(SELECTED_ID_STORAGE_KEY, server.id);
-          if (typeof window.AndroidBridge.connectServerById === "function") {
-            state.vpnState = "CONNECTING";
-            state.vpnMessage = "Connecting to " + server.name + "...";
-            renderHeroAndStatus();
-            window.AndroidBridge.connectServerById(server.id);
-          } else {
-            state.vpnState = "ERROR";
-            state.vpnMessage = "Update app to connect to Premium servers.";
-            renderHeroAndStatus();
-          }
-          return;
-        }
-
         if (!available(server)) {
-          state.vpnMessage = server.metadataOnly
-            ? "Server configuration is syncing. Try refresh."
-            : "Server unavailable or maintenance.";
+          state.vpnMessage = "Server unavailable or maintenance.";
           if (state.vpnState !== "CONNECTED") state.vpnState = "ERROR";
           renderHeroAndStatus();
           return;
@@ -1515,12 +1149,8 @@
           syncFromBackend();
           return;
         }
-        if (isPremiumServer(server) && (!state.premium.isPremium || server.locked)) {
-          openPremiumModal("Activate Premium membership to connect to " + server.name + ".");
-          return;
-        }
         if (prefs.smart && enabled("smart")) {
-          state.filter = isPremiumServer(server) ? "premium" : (server.protocol === "ssh" ? "ssh" : "v2ray");
+          state.filter = server.protocol === "ssh" ? "ssh" : "v2ray";
           smartConnect();
         } else {
           connectServer(server);
@@ -1532,68 +1162,86 @@
         el.btnSync.classList.toggle("spinning", flag);
       }
 
-      async function fetchPublic() {
+      function extractNameAndCountryFromUri(uri, index) {
+        let name = "Server " + (index + 1);
+        const lower = uri.toLowerCase();
+        if (lower.startsWith("vmess://")) {
+          try {
+            const b64 = uri.slice(8).trim().replace(/-/g, "+").replace(/_/g, "/");
+            const obj = JSON.parse(atob(b64));
+            if (obj && obj.ps) name = String(obj.ps).trim();
+          } catch (_) {}
+        } else {
+          const hashIdx = uri.indexOf("#");
+          if (hashIdx >= 0) {
+            try { name = decodeURIComponent(uri.slice(hashIdx + 1)).trim() || name; }
+            catch (_) { name = uri.slice(hashIdx + 1).trim() || name; }
+          }
+        }
+        let country = "Global";
+        const lowName = name.toLowerCase();
+        for (const [k, flag] of Object.entries(COUNTRY_FLAGS)) {
+          if (k === "mec") continue;
+          if (lowName.includes(k)) {
+            country = k.replace(/\b\w/g, c => c.toUpperCase());
+            break;
+          }
+        }
+        return { name, country };
+      }
+
+      function parseSubscriptionBodyToJson(rawText) {
+        const cleaned = String(rawText || "").trim().replace(/^\uFEFF/, "");
+        if (!cleaned) return "";
+        if (cleaned.startsWith("{")) {
+          try {
+            const obj = JSON.parse(cleaned);
+            if (obj && obj.payload) return decodeFreeXorEnvelope(obj.payload);
+            if (obj && Array.isArray(obj.servers)) return cleaned;
+          } catch (_) {}
+        }
+        let content = cleaned;
+        if (!/(vless|vmess|trojan|ss):\/\//i.test(content)) {
+          try {
+            const dec = atob(content.replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/"));
+            if (/(vless|vmess|trojan|ss):\/\//i.test(dec)) content = dec;
+          } catch (_) {}
+        }
+        const lines = content.split(/\r?\n/).map(l => l.trim()).filter(l => /^(vless|vmess|trojan|ss):\/\//i.test(l));
+        if (!lines.length) return "";
+        const servers = lines.map((uri, idx) => {
+          const meta = extractNameAndCountryFromUri(uri, idx);
+          return {
+            id: "sub_" + idx + "_" + meta.name.replace(/[^a-z0-9]/gi, "").slice(0, 12),
+            name: meta.name,
+            protocol: detectSchemeProtocol(uri),
+            country: meta.country,
+            raw_uri: uri
+          };
+        });
+        return JSON.stringify({ servers });
+      }
+
+      async function fetchDirectFallback() {
         try {
-          const response = await fetch(PUBLIC_URL + "&_t=" + Date.now(), { cache: "no-store" });
-          if (!response.ok) throw new Error("HTTP " + response.status);
-          const data = await response.json();
-          if (data.status !== "success") return;
-          if (data.settings) applyRemote(data.settings);
-          const rows = Array.isArray(data.servers) ? data.servers : [];
-          publicFreeRows = new Map(
-            rows.filter(r => String(r.access_tier || "free").toLowerCase() !== "premium")
-              .map(row => {
-                const s = normalizeServer(row, 0, true);
-                return s ? [s.id, s] : null;
-              })
-              .filter(Boolean)
-          );
-          publicPremiumRows = rows
-            .filter(r => String(r.access_tier || "").toLowerCase() === "premium")
-            .map((row, i) => normalizeServer({ ...row, access_tier: "premium", locked: !state.premium.isPremium }, i, true))
-            .filter(Boolean);
-
-          applyNotices(data, true);
-          if (!window.AndroidBridge || typeof window.AndroidBridge.requestNativeSync !== "function") {
-            state.servers = [...publicFreeRows.values()];
-            state.premiumServers = publicPremiumRows;
-            try {
-              const directRes = await fetch(API_URL + "?_t=" + Date.now(), { cache: "no-store" });
-              if (directRes.ok) {
-                const env = await directRes.json();
-                if (env && env.payload) {
-                  const decoded = decodeFreeXorEnvelope(env.payload);
-                  if (decoded) applyDecodedJson(decoded, false);
-                }
-              }
-            } catch (_) {}
-          } else {
-            const signature = JSON.stringify([remote.maintenance, rows.map(s => [s.id, s.name, s.protocol, s.country, s.access_tier, s.priority, s.tag, s.recommended, s.maintenance, s.updated_at])]);
-            if (lastDirectorySig && lastDirectorySig !== signature && !state.isSyncing) {
-              try { window.AndroidBridge.requestNativeSync(); } catch (_) {}
-            }
-            lastDirectorySig = signature;
-            mergeMetadata();
-            if (!state.premiumServers.length && publicPremiumRows.length) {
-              state.premiumServers = publicPremiumRows;
-            }
-          }
-
-          const combined = allServers();
-          if (!combined.some(s => s.id === state.selectedServerId)) {
-            state.selectedServerId = combined.find(s => !s.maintenance && !s.locked)?.id || combined[0]?.id || "";
-            safeLocalSet(SELECTED_ID_STORAGE_KEY, state.selectedServerId);
-          }
-          renderAll();
+          const sep = API_URL.includes("?") ? "&" : "?";
+          const res = await fetch(API_URL + sep + "_t=" + Date.now(), { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          const text = await res.text();
+          const decoded = parseSubscriptionBodyToJson(text);
+          if (decoded) applyDecodedJson(decoded, false);
         } catch (_) {}
       }
 
       async function syncFromBackend() {
         setSyncing(true);
         if (window.AndroidBridge && typeof window.AndroidBridge.requestNativeSync === "function") {
-          try { window.AndroidBridge.requestNativeSync(); } catch (_) {}
+          try {
+            window.AndroidBridge.requestNativeSync();
+            return;
+          } catch (_) {}
         }
-        try { await fetchPublic(); } finally { setSyncing(false); renderAll(); }
+        try { await fetchDirectFallback(); } finally { setSyncing(false); renderAll(); }
       }
 
       // --- Native -> WebView callbacks ---
@@ -1695,59 +1343,10 @@
         renderServerList();
       };
 
-      window.onPremiumStatusChanged = function (statusObj) {
-        if (typeof statusObj === "string") { try { statusObj = JSON.parse(statusObj); } catch (_) { return; } }
-        if (!statusObj || typeof statusObj !== "object") return;
-        state.premium = {
-          deviceId: String(statusObj.deviceId || state.premium.deviceId || ""),
-          isPremium: Boolean(statusObj.isPremium),
-          status: String(statusObj.status || "FREE").toUpperCase(),
-          packageName: String(statusObj.packageName || ""),
-          activatedAt: String(statusObj.activatedAt || ""),
-          expiresAt: String(statusObj.expiresAt || ""),
-          expiresAtEpochMs: Number(statusObj.expiresAtEpochMs || 0),
-          remainingDays: Number(statusObj.remainingDays || 0),
-          message: String(statusObj.message || "")
-        };
-        state.premiumServers = state.premiumServers.map(s => ({ ...s, locked: !state.premium.isPremium }));
-        renderAll();
-      };
-
-      window.onPremiumServersUpdated = function (list) {
-        if (typeof list === "string") { try { list = JSON.parse(list); } catch (_) { return; } }
-        if (!Array.isArray(list)) return;
-        state.premiumServers = list.map((row, idx) =>
-          normalizeServer({ ...row, access_tier: "premium" }, idx, true)
-        ).filter(Boolean);
-        renderAll();
-      };
-
-      window.onPremiumActivationResult = function (res) {
-        if (typeof res === "string") { try { res = JSON.parse(res); } catch (_) { return; } }
-        state.premiumActivating = false;
-        byId("btn-activate-premium").disabled = false;
-        byId("btn-activate-premium").textContent = prefs.lang === "my" ? "အတည်ပြုရန်" : "Activate";
-        if (!res || typeof res !== "object") return;
-        if (res.membership) window.onPremiumStatusChanged(res.membership);
-        showPremiumFeedback(res.message || (res.success ? "Premium activated!" : "Activation failed."), Boolean(res.success));
-        if (res.success) {
-          byId("input-activation-key").value = "";
-        }
-      };
-
-      window.onPremiumExpired = function (reason) {
-        state.premium.isPremium = false;
-        if (state.premium.status === "ACTIVE") state.premium.status = "EXPIRED";
-        state.premiumServers = state.premiumServers.map(s => ({ ...s, locked: true }));
-        renderAll();
-        openPremiumModal(String(reason || "Your Premium membership has expired."));
-      };
-
       function showScreen(screen) {
         state.currentScreen = screen;
         if (screen === "settings") {
           renderUsage();
-          renderMembershipUI();
         }
         if (screen === "inbox") renderNotification();
         document.querySelectorAll(".screen").forEach(panel => {
@@ -1775,31 +1374,10 @@
       });
       byId("popup-close").addEventListener("click", closePopup);
       byId("popup-dismiss").addEventListener("click", closePopup);
-      byId("home-membership-strip").addEventListener("click", () => openPremiumModal());
-      byId("btn-open-premium-modal").addEventListener("click", () => openPremiumModal());
-      byId("premium-close").addEventListener("click", closePremiumModal);
-      byId("settings-copy-device").addEventListener("click", function () { copyDeviceId(this); });
-      byId("modal-copy-device").addEventListener("click", function () { copyDeviceId(this); });
-      byId("btn-activate-premium").addEventListener("click", submitActivationKey);
-      byId("input-activation-key").addEventListener("keydown", e => { if (e.key === "Enter") submitActivationKey(); });
-      byId("btn-renew-premium").addEventListener("click", () => byId("input-activation-key").focus());
-      byId("btn-refresh-premium").addEventListener("click", () => {
-        if (window.AndroidBridge && typeof window.AndroidBridge.refreshPremiumStatus === "function") {
-          window.AndroidBridge.refreshPremiumStatus();
-        }
-      });
-      byId("btn-refresh-premium-settings").addEventListener("click", () => {
-        if (window.AndroidBridge && typeof window.AndroidBridge.refreshPremiumStatus === "function") {
-          window.AndroidBridge.refreshPremiumStatus();
-        }
-      });
-      byId("btn-contact-admin").addEventListener("click", () => openExternal(remote.support_url || remote.telegram_url));
-      byId("btn-contact-admin-settings").addEventListener("click", () => openExternal(remote.support_url || remote.telegram_url));
 
       document.addEventListener("keydown", e => {
         if (e.key === "Escape") {
           closePopup();
-          closePremiumModal();
         }
       });
 
@@ -1827,23 +1405,6 @@
           selEl.append(o);
         }
         selEl.value = list.includes(val) ? val : "";
-      }
-
-      function mergeMetadata() {
-        if (publicFreeRows === null) return;
-        const actual = new Map(state.servers.filter(s => !s.metadataOnly).map(s => [s.id, s]));
-        state.servers = [...publicFreeRows.values()].map(meta => {
-          const old = actual.get(meta.id);
-          return old ? {
-            ...old,
-            name: meta.name,
-            country: meta.country,
-            tag: meta.tag,
-            priority: meta.priority,
-            recommended: meta.recommended,
-            maintenance: meta.maintenance
-          } : meta;
-        });
       }
 
       function applyRemote(settings) {
@@ -1895,8 +1456,7 @@
 
       function smartConnect() {
         if (maintenance() || !enabled("smart") || !window.AndroidBridge) return;
-        const source = state.filter === "premium" ? state.premiumServers : state.servers;
-        const candidates = source.filter(s => available(s) && matchesCurrentTab(s));
+        const candidates = state.servers.filter(s => available(s) && matchesCurrentTab(s));
         if (!candidates.length) {
           state.vpnMessage = "No available servers in this category.";
           state.vpnState = "ERROR";
@@ -1908,8 +1468,7 @@
       }
 
       function chooseFastest() {
-        const source = state.filter === "premium" ? state.premiumServers : state.servers;
-        const candidates = source
+        const candidates = state.servers
           .filter(s => available(s) && matchesCurrentTab(s) && Number(state.pingMap[s.id]) > 0)
           .sort((a, b) => state.pingMap[a.id] - state.pingMap[b.id]);
         if (candidates.length) connectServer(candidates[0]);
@@ -1926,7 +1485,7 @@
         if (!available(server)) return;
         autoDone = true;
         if (prefs.smart && enabled("smart")) {
-          state.filter = isPremiumServer(server) ? "premium" : (server.protocol === "ssh" ? "ssh" : "v2ray");
+          state.filter = server.protocol === "ssh" ? "ssh" : "v2ray";
           smartConnect();
         } else {
           connectServer(server);
@@ -2093,20 +1652,7 @@
         settings: "ဆက်တင်",
         home: "ပင်မ",
         servers: "ဆာဗာ",
-        inbox: "စာဝင်ပုံး",
-        premiumTitle: "Premium အဖွဲ့ဝင်စနစ်",
-        deviceIdLabel: "စက်ပစ္စည်း ID",
-        pkgLabel: "အစီအစဉ်",
-        remLabel: "ကျန်ရှိရက်",
-        actLabel: "စတင်သည့်နေ့",
-        expLabel: "ကုန်ဆုံးမည့်နေ့",
-        enterKeyBtn: "Key ထည့်သွင်း / သက်တမ်းတိုးရန်",
-        refreshStatus: "အခြေအနေ စစ်ဆေးရန်",
-        contactAdmin: "Admin ဆက်သွယ်ရန်",
-        keyInputLabel: "Activation Key",
-        activateAction: "အတည်ပြုရန်",
-        renewAction: "သက်တမ်းတိုးရန်",
-        activateBtn: "Upgrade လုပ်ရန်"
+        inbox: "စာဝင်ပုံး"
       };
       const STATUS_MY = {
         "Protected": "ကာကွယ်ထားသည်",
@@ -2155,7 +1701,6 @@
             prefs[key] = e.type === "checkbox" ? e.checked : e.value;
             saveJson("prefs", prefs);
             renderFeatureState();
-            renderMembershipUI();
             renderNotification();
             setPingTimer();
             renderHeroAndStatus();
@@ -2183,22 +1728,14 @@
       }
 
       // Boot sequence
-      try { localStorage.removeItem(CACHE_STORAGE_KEY); } catch (_) {}
+      try {
+        localStorage.removeItem("hyperkhit_decoded_api_cache_v1");
+        localStorage.removeItem(CACHE_STORAGE_KEY);
+      } catch (_) {}
 
-      if (window.AndroidBridge) {
-        if (typeof window.AndroidBridge.getVpnStatus === "function") {
-          const initialStatus = window.AndroidBridge.getVpnStatus();
-          if (initialStatus) state.vpnState = String(initialStatus).toUpperCase();
-        }
-        if (typeof window.AndroidBridge.getDeviceId === "function") {
-          state.premium.deviceId = String(window.AndroidBridge.getDeviceId() || "");
-        }
-        if (typeof window.AndroidBridge.getPremiumStatus === "function") {
-          try { window.onPremiumStatusChanged(window.AndroidBridge.getPremiumStatus()); } catch (_) {}
-        }
-        if (typeof window.AndroidBridge.getPremiumServers === "function") {
-          try { window.onPremiumServersUpdated(window.AndroidBridge.getPremiumServers()); } catch (_) {}
-        }
+      if (window.AndroidBridge && typeof window.AndroidBridge.getVpnStatus === "function") {
+        const initialStatus = window.AndroidBridge.getVpnStatus();
+        if (initialStatus) state.vpnState = String(initialStatus).toUpperCase();
       }
 
       configureSettings();
@@ -2207,10 +1744,9 @@
       syncFromBackend();
       setInterval(() => {
         if (!document.hidden) {
-          renderNotification();
-          fetchPublic();
+          syncFromBackend();
         }
-      }, 60000);
+      }, AUTO_SYNC_INTERVAL_MS);
     })();
   </script>
 </body>

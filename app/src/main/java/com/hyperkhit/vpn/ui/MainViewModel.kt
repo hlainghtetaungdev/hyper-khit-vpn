@@ -335,8 +335,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       }
     }
 
-    // Automatically update servers from the backend subscription on app launch
-    autoUpdateSubscription(showFeedback = false)
+    // Automatically update servers from the main subscription on launch and every 15 minutes
+    viewModelScope.launch {
+      autoUpdateSubscription(showFeedback = false)
+      while (isActive) {
+        delay(SubscriptionRepository.AUTO_UPDATE_INTERVAL_MS)
+        autoUpdateSubscription(showFeedback = false)
+      }
+    }
   }
 
   fun openPromoDialog() {
@@ -378,7 +384,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       viewModelScope.launch(Dispatchers.IO) {
         _isSyncing.value = true
         val url = storage.subscriptionUrlFlow.first()
-        val apiResult = SubscriptionRepository.fetchEncryptedApi(url)
+        val apiResult = SubscriptionRepository.fetchMainSubscription(url)
 
         var combined = storage.getProfilesSnapshot()
         var totalUpdated = 0

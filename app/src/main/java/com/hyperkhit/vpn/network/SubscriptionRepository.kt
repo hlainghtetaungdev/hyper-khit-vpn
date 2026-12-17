@@ -1,7 +1,12 @@
 package com.hyperkhit.vpn.network
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.hyperkhit.vpn.model.ServerCategory
 import com.hyperkhit.vpn.model.VpnProfile
+import com.hyperkhit.vpn.model.VpnProtocol
 import com.hyperkhit.vpn.parser.LinkParser
+import com.hyperkhit.vpn.parser.MecServerParser
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
@@ -9,21 +14,25 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object SubscriptionRepository {
 
-  const val API_URL = "https://hyperkhitvpn.hlainghtetaung.com/api.php"
+  const val API_URL = "https://api.hlainghtetaung.com/vpn-key/api.php"
+  const val AUTO_UPDATE_INTERVAL_MS = 15L * 60L * 1000L
   const val API_SECRET_KEY = EncryptedApiDecoder.DEFAULT_SECRET_KEY
 
   suspend fun fetchEncryptedApi(apiUrl: String = API_URL): Result<DecodedApiBundle> =
+    fetchMainSubscription(apiUrl)
+
+  suspend fun fetchMainSubscription(apiUrl: String = API_URL): Result<DecodedApiBundle> =
     withContext(Dispatchers.IO) {
       runCatching {
         val rawBody = downloadTextWithRedirects(apiUrl.trim())
-        val bundle = EncryptedApiDecoder.decodeEnvelope(rawBody, API_SECRET_KEY).getOrThrow()
-        bundle
+        parseSubscriptionToBundle(rawBody)
       }
     }
 
@@ -33,19 +42,11 @@ object SubscriptionRepository {
     withContext(Dispatchers.IO) {
       runCatching {
         val rawBody = downloadTextWithRedirects(subscriptionUrl.trim())
-        val trimmed = rawBody.trim()
-        val profiles =
-          if (trimmed.startsWith("{")) {
-            EncryptedApiDecoder.decodeEnvelope(trimmed, API_SECRET_KEY).getOrThrow().servers
-          } else {
-            parseSubscriptionContent(trimmed)
-          }
-        if (profiles.isEmpty()) {
-          throw IllegalStateException(
-            "No valid servers found in encrypted API response."
-          )
+        val bundle = parseSubscriptionToBundle(rawBody)
+        if (bundle.servers.isEmpty()) {
+          throw IllegalStateException("No valid servers found in subscription response.")
         }
-        profiles
+        bundle.servers
       }
     }
 
@@ -53,6 +54,43 @@ object SubscriptionRepository {
     withContext(Dispatchers.IO) {
       runCatching { downloadTextWithRedirects(url.trim()) }
     }
+
+  fun parseSubscriptionToBundle(rawBody: String): DecodedApiBundle {
+    val cleaned = rawBody.trim().removePrefix("\uFEFF")
+    if (cleaned.isEmpty()) {
+      throw IllegalStateException("Subscription API response is empty.")
+    }
+
+    if (cleaned.startsWith("{")) {
+      val envelopeBundle = EncryptedApiDecoder.decodeEnvelope(cleaned, API_SECRET_KEY).getOrNull()
+      if (envelopeBundle != null && (envelopeBundle.servers.isNotEmpty() || envelopeBundle.notification != null)) {
+        return envelopeBundle
+      }
+    }
+
+    val linkProfiles = parseSubscriptionContent(cleaned)
+    if (linkProfiles.isNotEmpty()) {
+      return DecodedApiBundle(
+        decodedJson = serializeProfilesToCanonicalJson(linkProfiles),
+        notification = null,
+        servers = linkProfiles,
+      )
+    }
+
+    val mecProfiles =
+      MecServerParser.parseMecContent(cleaned).map { profile ->
+        profile.copy(id = deterministicId("ssh", profile.rawLink))
+      }
+    if (mecProfiles.isNotEmpty()) {
+      return DecodedApiBundle(
+        decodedJson = serializeProfilesToCanonicalJson(mecProfiles),
+        notification = null,
+        servers = mecProfiles,
+      )
+    }
+
+    throw IllegalStateException("No valid servers found in subscription response.")
+  }
 
   fun parseSubscriptionContent(rawBody: String): List<VpnProfile> {
     val cleaned = rawBody.trim().removePrefix("\uFEFF")
@@ -75,10 +113,49 @@ object SubscriptionRepository {
       }
       val parsed = LinkParser.parse(candidate).getOrNull() ?: continue
       if (seenRawLinks.add(parsed.rawLink)) {
-        profiles.add(parsed.copy(isFromSubscription = true))
+        profiles.add(
+          parsed.copy(
+            id = deterministicId("v2", parsed.rawLink),
+            isFromSubscription = true,
+            category = ServerCategory.ALL_SIM_WIFI,
+          )
+        )
       }
     }
     return profiles
+  }
+
+  fun serializeProfilesToCanonicalJson(profiles: List<VpnProfile>): String {
+    val serversArray = JsonArray()
+    for (profile in profiles) {
+      val obj = JsonObject()
+      obj.addProperty("id", profile.id)
+      obj.addProperty("name", profile.name)
+      val protoStr =
+        when (profile.protocol) {
+          VpnProtocol.VLESS -> "vless"
+          VpnProtocol.VMESS -> "vmess"
+          VpnProtocol.TROJAN -> "trojan"
+          VpnProtocol.SHADOWSOCKS -> "ss"
+          VpnProtocol.SSH -> "ssh"
+        }
+      obj.addProperty("protocol", protoStr)
+      if (profile.protocol == VpnProtocol.SSH) {
+        obj.addProperty("country", "MEC")
+        obj.addProperty("host", profile.address)
+        obj.addProperty("port", profile.port)
+        obj.addProperty("username", profile.userId)
+        obj.addProperty("password", profile.password)
+        obj.addProperty("payload", profile.payload)
+      } else {
+        obj.addProperty("country", profile.countryName)
+        obj.addProperty("raw_uri", profile.rawLink)
+      }
+      serversArray.add(obj)
+    }
+    val root = JsonObject()
+    root.add("servers", serversArray)
+    return root.toString()
   }
 
   suspend fun measureTcpPingMs(host: String, port: Int, timeoutMs: Int = 2500): Long? =
@@ -94,6 +171,13 @@ object SubscriptionRepository {
         }
         .getOrNull()
     }
+
+  private fun deterministicId(prefix: String, seed: String): String {
+    val digest =
+      MessageDigest.getInstance("SHA-256").digest(seed.toByteArray(StandardCharsets.UTF_8))
+    val hex = digest.take(8).joinToString("") { "%02x".format(it) }
+    return "${prefix}_$hex"
+  }
 
   private fun containsScheme(text: String): Boolean {
     return text.contains("vmess://", ignoreCase = true) ||

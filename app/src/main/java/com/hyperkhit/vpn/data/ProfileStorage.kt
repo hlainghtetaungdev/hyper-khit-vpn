@@ -81,7 +81,8 @@ class ProfileStorage(private val context: Context) {
   val subscriptionUrlFlow: Flow<String> =
     context.profileDataStore.data
       .map { prefs ->
-        prefs[subscriptionUrlKey]?.takeIf { it.isNotBlank() }
+        prefs[subscriptionUrlKey]
+          ?.takeIf { it.isNotBlank() && !it.contains("hyperkhitvpn.hlainghtetaung.com") }
           ?: SubscriptionRepository.API_URL
       }
       .distinctUntilChanged()
@@ -89,7 +90,8 @@ class ProfileStorage(private val context: Context) {
   val mecSubscriptionUrlFlow: Flow<String> =
     context.profileDataStore.data
       .map { prefs ->
-        prefs[mecSubscriptionUrlKey]?.takeIf { it.isNotBlank() }
+        prefs[mecSubscriptionUrlKey]
+          ?.takeIf { it.isNotBlank() && !it.contains("hyperkhitvpn.hlainghtetaung.com") }
           ?: SubscriptionRepository.API_URL
       }
       .distinctUntilChanged()
@@ -416,6 +418,6 @@ class ProfileStorage(private val context: Context) {
   companion object {
     const val MAX_PING_HISTORY_PER_SERVER = 8
     private const val API_CACHE_PREFS_NAME = "hyper_khit_api_cache"
-    private const val KEY_CACHED_DECODED_JSON = "decoded_api_json"
+    private const val KEY_CACHED_DECODED_JSON = "decoded_api_json_v2"
   }
 }

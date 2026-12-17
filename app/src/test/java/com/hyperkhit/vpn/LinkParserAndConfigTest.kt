@@ -469,12 +469,28 @@ class LinkParserAndConfigTest {
   }
 
   @Test
-  fun `single encrypted api url is configured and parser supports comma separated and wrapped objects`() {
+  fun `main subscription api url and 15 min interval are configured and parser supports comma separated and wrapped objects`() {
     assertEquals(
-      "https://hyperkhitvpn.hlainghtetaung.com/api.php",
+      "https://api.hlainghtetaung.com/vpn-key/api.php",
       SubscriptionRepository.API_URL,
     )
+    assertEquals(900_000L, SubscriptionRepository.AUTO_UPDATE_INTERVAL_MS)
     assertEquals("hsuhsumyat", SubscriptionRepository.API_SECRET_KEY)
+
+    val plainSubs =
+      """
+      vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@sg1.example.com:443?type=ws&security=tls#SG-01
+      ss://YWVzLTI1Ni1nY206cGFzc3dvcmQ=@jp1.example.com:8388#JP-SS
+      """
+        .trimIndent()
+    val bundle1 = SubscriptionRepository.parseSubscriptionToBundle(plainSubs)
+    val bundle2 = SubscriptionRepository.parseSubscriptionToBundle(plainSubs)
+    assertEquals(2, bundle1.servers.size)
+    assertEquals(bundle1.servers.map { it.id }, bundle2.servers.map { it.id })
+    assertEquals(VpnProtocol.VLESS, bundle1.servers[0].protocol)
+    assertEquals(VpnProtocol.SHADOWSOCKS, bundle1.servers[1].protocol)
+    val decodedJsonObj = JsonParser.parseString(bundle1.decodedJson).asJsonObject
+    assertEquals(2, decodedJsonObj.getAsJsonArray("servers").size())
 
     val commaSeparated =
       """
