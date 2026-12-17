@@ -39,6 +39,8 @@ import com.hyperkhit.vpn.model.DnsPreset
 import com.hyperkhit.vpn.model.InstalledAppInfo
 import com.hyperkhit.vpn.model.ServerCategory
 import com.hyperkhit.vpn.model.VpnProfile
+import com.hyperkhit.vpn.network.DiagnosticsRepository
+import com.hyperkhit.vpn.network.IpCheckRepository
 import com.hyperkhit.vpn.network.SubscriptionRepository
 import com.hyperkhit.vpn.util.TrafficFormatter
 import com.hyperkhit.vpn.vpn.HyperKhitVpnService
@@ -110,6 +112,8 @@ class MainActivity : ComponentActivity() {
   @Volatile private var currentAppSettings: AppSettings = AppSettings()
   private var lastPushedSignature: String? = null
   private var installedAppsJob: Job? = null
+  private var ipCheckJob: Job? = null
+  private var diagnosticsJob: Job? = null
 
   private val vpnPermissionLauncher =
     registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -216,6 +220,10 @@ class MainActivity : ComponentActivity() {
           handleSaveDnsConfig(preset, primary, secondary)
         },
         onDnsValidationError = { msg -> pushNetworkSettingsFeedback(ok = false, message = msg) },
+        onSetAutoReconnect = { enabled -> handleSaveAutoReconnect(enabled) },
+        onSetKillSwitch = { enabled -> handleSaveKillSwitch(enabled) },
+        onCheckTunnelIp = { handleCheckTunnelIp() },
+        onRunDiagnostics = { handleRunDiagnostics() },
       )
     targetWebView.addJavascriptInterface(bridge, "AndroidBridge")
 
@@ -336,7 +344,11 @@ class MainActivity : ComponentActivity() {
       }
 
       lastSyncEpochMs = System.currentTimeMillis()
-      val liveResult = SubscriptionRepository.fetchMainSubscription(SubscriptionRepository.API_URL)
+      val liveResult =
+        SubscriptionRepository.fetchMainSubscription(
+          apiUrl = SubscriptionRepository.API_URL,
+          mecUrl = SubscriptionRepository.MEC_API_URL,
+        )
       liveResult
         .onSuccess { bundle ->
           storage.saveCachedDecodedApiJson(bundle.decodedJson)
@@ -483,6 +495,128 @@ class MainActivity : ComponentActivity() {
         }
       pushNetworkSettingsFeedback(ok = true, message = msg)
     }
+  }
+
+  private fun handleSaveAutoReconnect(enabled: Boolean) {
+    lifecycleScope.launch(Dispatchers.IO) {
+      settingsMutex.withLock {
+        storage.setAutoReconnect(enabled)
+        val updated = storage.getAppSettingsSnapshot()
+        currentAppSettings = updated
+        pushNetworkSettingsToWebView(updated)
+      }
+    }
+  }
+
+  private fun handleSaveKillSwitch(enabled: Boolean) {
+    lifecycleScope.launch(Dispatchers.IO) {
+      settingsMutex.withLock {
+        storage.setKillSwitch(enabled)
+        val updated = storage.getAppSettingsSnapshot()
+        currentAppSettings = updated
+        pushNetworkSettingsToWebView(updated)
+      }
+      val msg =
+        if (enabled) {
+          "Kill Switch enabled. Also enable Android 'Block connections without VPN' for OS-level lockdown."
+        } else {
+          "Kill Switch disabled."
+        }
+      pushNetworkSettingsFeedback(ok = true, message = msg)
+    }
+  }
+
+  private fun handleCheckTunnelIp() {
+    if (VpnStateHolder.connectionState.value != ConnectionState.CONNECTED) {
+      val payload =
+        JSONObject()
+          .apply {
+            put("ok", false)
+            put("message", "Connect to a VPN server first to verify your tunnel IP.")
+          }
+          .toString()
+      val call =
+        "if (typeof window.onNativeIpCheckResult === 'function') { window.onNativeIpCheckResult($payload); }"
+      if (::webView.isInitialized) {
+        webView.post { webView.evaluateJavascript(call, null) }
+      }
+      return
+    }
+    ipCheckJob?.cancel()
+    ipCheckJob =
+      lifecycleScope.launch(Dispatchers.IO) {
+        val result = IpCheckRepository.checkTunnelIpAndCountry()
+        val payload =
+          result
+            .fold(
+              onSuccess = { info ->
+                JSONObject().apply {
+                  put("ok", true)
+                  put("ip", info.ip)
+                  put("countryName", info.countryName)
+                  put("countryFlag", info.countryFlag)
+                  put("isp", info.isp)
+                  put("rttMs", info.rttMs ?: 0L)
+                }
+              },
+              onFailure = { err ->
+                JSONObject().apply {
+                  put("ok", false)
+                  put("message", err.message ?: "Unable to verify tunnel IP.")
+                }
+              },
+            )
+            .toString()
+        val call =
+          "if (typeof window.onNativeIpCheckResult === 'function') { window.onNativeIpCheckResult($payload); }"
+        if (::webView.isInitialized) {
+          webView.post { webView.evaluateJavascript(call, null) }
+        }
+      }
+  }
+
+  private fun handleRunDiagnostics() {
+    diagnosticsJob?.cancel()
+    diagnosticsJob =
+      lifecycleScope.launch(Dispatchers.IO) {
+        val selected = runCatching { storage.getSelectedOrFirstProfile() }.getOrNull()
+        val settings =
+          runCatching { storage.getAppSettingsSnapshot() }.getOrDefault(currentAppSettings)
+        val report =
+          DiagnosticsRepository.runDiagnostics(
+            context = applicationContext,
+            selectedProfile = selected,
+            subscriptionUrl = SubscriptionRepository.API_URL,
+            dnsServers = settings.effectiveDnsServers,
+          )
+        val itemsArr = JSONArray()
+        for (item in report.items) {
+          itemsArr.put(
+            JSONObject().apply {
+              put("id", item.id)
+              put("title", item.title)
+              put("detail", item.detail)
+              put("status", item.status.name)
+              if (item.latencyMs != null) {
+                put("latencyMs", item.latencyMs)
+              }
+            }
+          )
+        }
+        val payload =
+          JSONObject()
+            .apply {
+              put("generatedAtMillis", report.generatedAtMillis)
+              put("summary", report.sanitizedTextSummary)
+              put("items", itemsArr)
+            }
+            .toString()
+        val call =
+          "if (typeof window.onNativeDiagnosticsResult === 'function') { window.onNativeDiagnosticsResult($payload); }"
+        if (::webView.isInitialized) {
+          webView.post { webView.evaluateJavascript(call, null) }
+        }
+      }
   }
 
   private fun handleInstalledAppsRequest() {
@@ -720,6 +854,8 @@ class MainActivity : ComponentActivity() {
     connectedTickerJob?.cancel()
     pingServersJob?.cancel()
     installedAppsJob?.cancel()
+    ipCheckJob?.cancel()
+    diagnosticsJob?.cancel()
     if (::webView.isInitialized) {
       webView.removeJavascriptInterface("AndroidBridge")
       webView.stopLoading()

@@ -92,7 +92,7 @@ class ProfileStorage(private val context: Context) {
       .map { prefs ->
         prefs[mecSubscriptionUrlKey]
           ?.takeIf { it.isNotBlank() && !it.contains("hyperkhitvpn.hlainghtetaung.com") }
-          ?: SubscriptionRepository.API_URL
+          ?: SubscriptionRepository.MEC_API_URL
       }
       .distinctUntilChanged()
 

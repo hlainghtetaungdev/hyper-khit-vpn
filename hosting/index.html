@@ -44,9 +44,9 @@
     .brand-mark {
       position:relative; overflow:hidden; width:44px; height:44px; border-radius:15px;
       background:#0000ff; color:#fff; font-weight:900; display:flex; align-items:center;
-      justify-content:center; flex-shrink:0;
+      justify-content:center; flex-shrink:0; box-shadow:0 4px 12px #0000ff29;
     }
-    .brand-mark img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#fff; }
+    .brand-mark img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#0000ff; display:block; }
     .brand-title { white-space:nowrap; font-size:15px; font-weight:800; letter-spacing:-.45px; line-height:1.1; color:var(--ink); }
     .topbar-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
     .icon-btn {
@@ -248,7 +248,26 @@
     .theme-dark .hero-status.is-error { color:#fca5a5; }
     .theme-dark .power-wrap.is-connected .power-ring { background:#10b98126; border-color:#34d39980; }
     .theme-dark .power-wrap.is-error .power-ring { background:#ef444426; border-color:#f8717180; }
-    .theme-dark .dns-chip,.theme-dark .dns-custom-box,.theme-dark .app-bypass-row { background:var(--surface-soft); border-color:var(--border); color:var(--ink); }
+    .ip-check-card { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px; border-radius:18px; border:1px solid var(--border); background:var(--surface); box-shadow:var(--shadow-sm); }
+    .ip-check-card.is-error { border-color:#fecaca; background:var(--red-soft); }
+    .ip-check-main { min-width:0; flex:1; }
+    .ip-check-title { font-size:13px; font-weight:800; color:var(--ink); display:flex; align-items:center; gap:6px; }
+    .ip-check-sub { font-size:11.5px; color:var(--ink-secondary); margin-top:2px; overflow-wrap:anywhere; }
+    .diag-list { display:grid; gap:8px; margin-top:10px; }
+    .diag-row { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:10px 12px; border-radius:14px; border:1px solid var(--border); background:var(--surface-soft); }
+    .diag-meta { min-width:0; flex:1; }
+    .diag-title { font-size:12.5px; font-weight:750; color:var(--ink); }
+    .diag-detail { font-size:11.5px; color:var(--ink-muted); margin-top:2px; overflow-wrap:anywhere; }
+    .diag-right { display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex-shrink:0; }
+    .diag-badge { font-size:10px; font-weight:800; padding:2px 7px; border-radius:999px; letter-spacing:.3px; }
+    .diag-badge.PASS { background:var(--green-soft); color:var(--green); }
+    .diag-badge.WARN { background:var(--amber-soft); color:var(--amber); }
+    .diag-badge.FAIL { background:var(--red-soft); color:var(--red); }
+    .diag-badge.CHECKING { background:var(--blue-soft); color:var(--blue); }
+
+    .theme-dark .dns-chip,.theme-dark .dns-custom-box,.theme-dark .app-bypass-row,.theme-dark .diag-row { background:var(--surface-soft); border-color:var(--border); color:var(--ink); }
+    .theme-dark .ip-check-card { background:var(--surface); border-color:var(--border); }
+    .theme-dark .ip-check-card.is-error { background:#7f1d1d40; border-color:#f8717180; }
     .theme-dark .dns-chip.active,.theme-dark .app-bypass-row.selected { background:var(--blue-soft); border-color:var(--blue); }
     .theme-dark .dns-chip.active .dns-chip-sub { color:var(--blue-deep); }
     .theme-dark .dns-badge { background:#14532d; color:#bbf7d0; }
@@ -272,7 +291,7 @@
   <main class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true"><span>HK</span></div>
+        <div class="brand-mark"><img src="data:image/png;base64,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" alt="Hyper Khit VPN"></div>
         <div><div class="brand-title">HYPER KHIT VPN</div></div>
       </div>
       <div class="topbar-actions">
@@ -313,7 +332,18 @@
           <div class="selected-pill-right"><span id="selected-ping" class="ping-badge">--</span><span id="selected-proto" class="proto-badge">--</span></div>
         </button>
       </section>
-      <div class="feature-actions"><button id="smart-now" class="feature-btn primary" type="button" data-i18n="smart">Smart Connect</button><button id="reconnect-now" class="feature-btn" type="button" data-i18n="reconnect">Quick Reconnect</button></div>
+      <div class="feature-actions">
+        <button id="smart-now" class="feature-btn primary" type="button" data-i18n="smart">Smart Connect</button>
+        <button id="reconnect-now" class="feature-btn" type="button" data-i18n="reconnect">Quick Reconnect</button>
+        <button id="btn-check-ip" class="feature-btn" type="button" data-i18n="checkIp">Check IP</button>
+      </div>
+      <div id="ip-check-card" class="ip-check-card" role="status" hidden>
+        <div class="ip-check-main">
+          <div id="ip-check-title" class="ip-check-title">Tunnel IP</div>
+          <div id="ip-check-sub" class="ip-check-sub">Tap Check IP after connecting</div>
+        </div>
+        <span id="ip-check-rtt" class="ping-badge" hidden>--</span>
+      </div>
       <section id="live-graph-panel" class="feature-panel"><div class="feature-row"><h2 data-i18n="traffic">Live traffic</h2><span class="graph-label" id="graph-scale">0 B/s</span></div><svg id="traffic-graph" class="graph" viewBox="0 0 320 120" preserveAspectRatio="none" role="img" aria-label="Live download and upload speeds"><g stroke="#aab3c4" opacity=".24"><path d="M0 20H320M0 50H320M0 80H320M0 110H320"/></g><polyline id="graph-down" fill="none" stroke="#2563eb" stroke-width="2.4"/><polyline id="graph-up" fill="none" stroke="#10b981" stroke-width="2.4"/></svg><div class="graph-legend"><span>Download</span><span>Upload</span></div></section>
       <section id="last-panel" class="feature-panel"><h2 data-i18n="last">Last connected server</h2><div id="last-server" class="feature-note">No connection recorded yet.</div></section>
     </section>
@@ -343,6 +373,8 @@
       <section class="feature-panel"><h2 data-i18n="connection">Connection</h2>
         <label class="settings-line" id="pref-smart-row"><span data-i18n="smart">Smart Connect</span><input id="pref-smart" type="checkbox"></label>
         <label class="settings-line" id="pref-autoConnect-row"><span data-i18n="autoConnect">Auto Connect on UI launch</span><input id="pref-autoConnect" type="checkbox"></label>
+        <label class="settings-line" id="pref-auto-reconnect-row"><span data-i18n="autoReconnect">Auto-Reconnect on network change</span><input id="pref-auto-reconnect" type="checkbox"></label>
+        <label class="settings-line" id="pref-kill-switch-row"><span data-i18n="killSwitch">Kill Switch (VPN Lock)</span><input id="pref-kill-switch" type="checkbox"></label>
         <label class="settings-line" id="pref-autoPing-row"><span data-i18n="autoPing">Auto Ping</span><input id="pref-autoPing" type="checkbox"></label>
         <label class="settings-line" id="pref-interval-row"><span data-i18n="interval">Ping interval</span><select id="pref-interval" class="feature-input"><option value="30">30 sec</option><option value="60">1 min</option><option value="180">3 min</option><option value="300">5 min</option></select></label>
       </section>
@@ -403,6 +435,17 @@
           </div>
         </div>
       </section>
+      <section id="diagnostics-panel" class="feature-panel">
+        <div class="feature-row">
+          <h2 style="margin:0" data-i18n="diagnosticsTitle">Connection Diagnostics</h2>
+          <div class="feature-actions">
+            <button id="btn-run-diagnostics" class="feature-btn primary" type="button" data-i18n="runDiagnostics">Run Check</button>
+            <button id="btn-copy-diagnostics" class="feature-btn" type="button" data-i18n="copyReport" hidden>Copy</button>
+          </div>
+        </div>
+        <p class="feature-note" data-i18n="diagnosticsDesc">Check VPN permission, network transport, server handshake, DNS, and tunnel exit status.</p>
+        <div id="diagnostics-list" class="diag-list" aria-live="polite"></div>
+      </section>
       <section class="feature-panel"><h2 data-i18n="appearance">Appearance</h2>
         <label class="settings-line"><span data-i18n="theme">Theme</span><select id="pref-theme" class="feature-input"><option value="default">Admin default</option><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
         <label class="settings-line"><span data-i18n="language">Language</span><select id="pref-lang" class="feature-input"><option value="en">English</option><option value="my">မြန်မာ</option></select></label>
@@ -438,6 +481,7 @@
       "use strict";
 
       const API_URL = "https://api.hlainghtetaung.com/vpn-key/api.php";
+      const MEC_API_URL = "https://raw.githubusercontent.com/hlainghtetaungdev/mec/refs/heads/main/ssh.js";
       const AUTO_SYNC_INTERVAL_MS = 15 * 60 * 1000;
       const API_XOR_KEY = "hsuhsumyat";
       const CACHE_STORAGE_KEY = "hyperkhit_decoded_api_cache_v2";
@@ -559,10 +603,13 @@
           dnsPreset: "CLOUDFLARE",
           customPrimaryDns: "1.1.1.1",
           customSecondaryDns: "8.8.8.8",
-          effectiveDnsServers: ["1.1.1.1", "1.0.0.1"]
+          effectiveDnsServers: ["1.1.1.1", "1.0.0.1"],
+          autoReconnectEnabled: false,
+          killSwitchEnabled: false
         },
         installedApps: [],
-        appsLoading: false
+        appsLoading: false,
+        diagnosticsSummary: ""
       };
 
       const el = {
@@ -642,6 +689,7 @@
       }
 
       function resolveFlag(server) {
+        if (server && server.protocol === "ssh") return "SSH";
         const names = Object.keys(COUNTRY_FLAGS).sort((a, b) => b.length - a.length);
         const country = String(server.country || "").toLowerCase().trim();
         const name = String(server.name || "").toLowerCase();
@@ -652,10 +700,16 @@
             return COUNTRY_FLAGS[key];
           }
         }
-        return server.protocol === "ssh" ? "🇲🇲" : "🌐";
+        return "🌐";
       }
 
       function paintFlag(target, server) {
+        if (server && server.protocol === "ssh") {
+          if (target.dataset.flag === "ssh-bolt") return;
+          target.dataset.flag = "ssh-bolt";
+          target.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>';
+          return;
+        }
         const emoji = server ? resolveFlag(server) : "🌐";
         if (target.dataset.flag === emoji) return;
         target.dataset.flag = emoji;
@@ -691,9 +745,13 @@
         if (!raw || typeof raw !== "object") return null;
         const protocol = String(raw.protocol || "").trim().toLowerCase();
         const rawUri = String(raw.raw_uri || raw.rawLink || raw.uri || raw.link || "").trim();
-        const isSsh = protocol === "ssh" || protocol === "ssh-payload" || protocol === "mec ssh";
+        const host = String(raw.host || raw.address || raw.ip || "").trim();
+        const username = String(raw.username || raw.user || "").trim();
+        const password = String(raw.password || raw.pass || "");
+        const payload = String(raw.payload || "");
+        const isSsh = protocol === "ssh" || protocol === "ssh-payload" || protocol === "mec ssh" || (!protocol && !!host && !!payload);
         if (!isSsh && !rawUri) return null;
-        if (isSsh && (!raw.host || !raw.username || !raw.payload)) return null;
+        if (isSsh && (!host || !username || !payload)) return null;
 
         const id = raw.id !== undefined && raw.id !== null && String(raw.id).trim() !== ""
           ? String(raw.id).trim()
@@ -701,20 +759,20 @@
 
         return {
           id: id,
-          name: String(raw.name || (isSsh ? "MEC Server " + (index + 1) : "Server " + (index + 1))).trim(),
+          name: String(raw.name || "Server " + (index + 1)).trim(),
           protocol: isSsh ? "ssh" : (protocol || detectSchemeProtocol(rawUri)),
-          country: String(raw.country || (isSsh ? "MEC" : "Global")).trim(),
+          country: isSsh ? "" : String(raw.country || "Global").trim(),
           metadataOnly: false,
           priority: Number(raw.priority) || 0,
           recommended: parseIsActive(raw.recommended),
           tag: String(raw.tag || ""),
           maintenance: parseIsActive(raw.maintenance),
           raw_uri: rawUri,
-          host: String(raw.host || "").trim(),
+          host: host,
           port: Number(raw.port || 80),
-          username: String(raw.username || "").trim(),
-          password: String(raw.password || ""),
-          payload: String(raw.payload || "")
+          username: username,
+          password: password,
+          payload: payload
         };
       }
 
@@ -834,14 +892,27 @@
         return (state.filter === "ssh") === (s.protocol === "ssh");
       }
 
+      function formatPingMeta(pingValue) {
+        if (pingValue === "measuring") {
+          return prefs.lang === "my" ? "Ping: စစ်ဆေးနေသည်..." : "Ping: Measuring...";
+        }
+        if (typeof pingValue === "number") {
+          if (pingValue > 0) return "Ping: " + Math.round(pingValue) + " ms";
+          if (pingValue === -1) return prefs.lang === "my" ? "Ping: အချိန်ကုန်" : "Ping: Timeout";
+        }
+        if (pingValue === "unsupported") return "Ping: App only";
+        return prefs.lang === "my" ? "Ping: စစ်ဆေးရန်" : "Ping: Tap Ping";
+      }
+
       function getFilteredServers() {
+        const isMecTab = state.filter === "ssh";
         const q = (byId("server-search")?.value || "").trim().toLowerCase();
-        const country = byId("country-filter")?.value || "";
+        const country = isMecTab ? "" : (byId("country-filter")?.value || "");
         const fav = enabled("favorites") && byId("favorites-filter")?.checked;
         const list = state.servers.filter(s =>
           matchesCurrentTab(s) &&
           (!country || s.country === country) &&
-          (!q || (s.name + " " + s.country + " " + s.protocol + " " + s.tag).toLowerCase().includes(q)) &&
+          (!q || ((isMecTab ? "" : s.country + " ") + s.name + " " + s.protocol + " " + s.tag).toLowerCase().includes(q)) &&
           (!fav || favorites.has(s.id))
         );
         const sort = byId("server-sort")?.value || "ping";
@@ -1020,7 +1091,9 @@
         if (sel) {
           paintFlag(el.selectedFlag, sel);
           el.selectedName.textContent = sel.name;
-          el.selectedSub.textContent = sel.protocol === "ssh" ? "MEC" : (sel.country || "Global") + " • " + sel.protocol.toUpperCase();
+          el.selectedSub.textContent = sel.protocol === "ssh"
+            ? formatPingMeta(state.pingMap[sel.id]) + " • SSH Tunnel"
+            : (sel.country || "Global") + " • " + sel.protocol.toUpperCase();
           applyPingBadge(el.selectedPing, state.pingMap[sel.id]);
           el.selectedProto.textContent = sel.protocol === "ssh" ? "MEC SSH" : sel.protocol.toUpperCase();
           el.selectedProto.classList.toggle("is-ssh", sel.protocol === "ssh");
@@ -1035,7 +1108,18 @@
       }
 
       function renderServerList() {
-        populateSelect(byId("country-filter"), [...new Set(state.servers.map(s => s.country).filter(Boolean))].sort(), "All countries");
+        const isMecTab = state.filter === "ssh";
+        const countryFilterEl = byId("country-filter");
+        const sortEl = byId("server-sort");
+        if (countryFilterEl) {
+          countryFilterEl.hidden = isMecTab;
+          if (!isMecTab) {
+            const simCountries = [...new Set(state.servers.filter(s => s.protocol !== "ssh").map(s => s.country).filter(Boolean))].sort();
+            populateSelect(countryFilterEl, simCountries, "All countries");
+          }
+        }
+        if (sortEl) sortEl.classList.toggle("wide", isMecTab);
+
         const list = getFilteredServers();
         byId("server-count-label").textContent = list.length + " server" + (list.length === 1 ? "" : "s");
 
@@ -1093,7 +1177,9 @@
 
           const meta = document.createElement("div");
           meta.className = "server-meta";
-          meta.textContent = srv.protocol === "ssh" ? "MEC" : (srv.country || "Global") + " • Encrypted Tunnel";
+          meta.textContent = srv.protocol === "ssh"
+            ? formatPingMeta(state.pingMap[srv.id])
+            : (srv.country || "Global") + " • Encrypted Tunnel";
 
           info.appendChild(name);
           info.appendChild(meta);
@@ -1286,6 +1372,132 @@
         return { name, country };
       }
 
+      function stripJsComments(raw) {
+        return String(raw || "")
+          .replace(/^\uFEFF/, "")
+          .replace(/\/\*[\s\S]*?\*\//g, "")
+          .split(/\r?\n/)
+          .map(line => (line.trimStart().startsWith("//") ? "" : line))
+          .join("\n")
+          .trim();
+      }
+
+      function extractJsonObjectsFromStream(text) {
+        const items = [];
+        let depth = 0;
+        let inStr = false;
+        let escape = false;
+        let start = -1;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          if (inStr) {
+            if (escape) escape = false;
+            else if (ch === "\\") escape = true;
+            else if (ch === "\"") inStr = false;
+            continue;
+          }
+          if (ch === "\"") { inStr = true; continue; }
+          if (ch === "{") {
+            if (depth === 0) start = i;
+            depth++;
+          } else if (ch === "}") {
+            if (depth > 0) depth--;
+            if (depth === 0 && start >= 0) {
+              try {
+                const obj = JSON.parse(text.slice(start, i + 1));
+                if (obj && typeof obj === "object") items.push(obj);
+              } catch (_) {}
+              start = -1;
+            }
+          }
+        }
+        return items;
+      }
+
+      function collectMecObjects(el, out) {
+        if (!el || typeof el !== "object") return;
+        if (Array.isArray(el)) {
+          for (const child of el) collectMecObjects(child, out);
+          return;
+        }
+        if (el.host || el.address || el.ip) {
+          out.push(el);
+          return;
+        }
+        for (const key of ["servers", "ssh", "data", "list", "mec", "nodes", "items"]) {
+          if (el[key] && typeof el[key] === "object") collectMecObjects(el[key], out);
+        }
+      }
+
+      function parseMecJsContent(rawText) {
+        const withoutComments = stripJsComments(rawText);
+        if (!withoutComments) return [];
+        const firstArr = withoutComments.indexOf("[");
+        const firstObj = withoutComments.indexOf("{");
+        let slice = withoutComments;
+        if (firstArr >= 0 || firstObj >= 0) {
+          const start = firstArr >= 0 && firstObj >= 0 ? Math.min(firstArr, firstObj) : Math.max(firstArr, firstObj);
+          const closeChar = withoutComments[start] === "[" ? "]" : "}";
+          const end = withoutComments.lastIndexOf(closeChar);
+          slice = end > start ? withoutComments.slice(start, end + 1) : withoutComments.slice(start);
+        }
+
+        const rawObjs = [];
+        try {
+          collectMecObjects(JSON.parse(slice), rawObjs);
+        } catch (_) {}
+
+        if (rawObjs.length <= 1 && slice.trimStart().startsWith("{")) {
+          try {
+            const arr = JSON.parse("[" + slice + "]");
+            const alt = [];
+            collectMecObjects(arr, alt);
+            if (alt.length > rawObjs.length) {
+              rawObjs.length = 0;
+              rawObjs.push(...alt);
+            }
+          } catch (_) {}
+        }
+
+        if (rawObjs.length <= 1) {
+          const streamed = extractJsonObjectsFromStream(slice);
+          const alt = [];
+          for (const item of streamed) collectMecObjects(item, alt);
+          if (alt.length > rawObjs.length) {
+            rawObjs.length = 0;
+            rawObjs.push(...alt);
+          }
+        }
+
+        const seen = new Set();
+        const servers = [];
+        for (const obj of rawObjs) {
+          const host = String(obj.host || obj.address || obj.ip || "").trim();
+          const port = Number(obj.port || 80);
+          const username = String(obj.username || obj.user || "").trim();
+          const password = String(obj.password || obj.pass || "");
+          const payload = String(obj.payload || "");
+          const proto = String(obj.protocol || "").trim().toLowerCase();
+          if (!host || !username || !payload || !(port >= 1 && port <= 65535)) continue;
+          if (proto && proto !== "ssh" && proto !== "ssh-payload" && proto !== "mec ssh") continue;
+          const sig = username + "@" + host + ":" + port + "#" + payload;
+          if (seen.has(sig)) continue;
+          seen.add(sig);
+          const num = servers.length + 1;
+          servers.push({
+            id: "ssh_mec_" + num + "_" + host.replace(/[^a-z0-9]/gi, "").slice(0, 8),
+            name: "Server " + num,
+            protocol: "ssh",
+            host: host,
+            port: port,
+            username: username,
+            password: password,
+            payload: payload
+          });
+        }
+        return servers;
+      }
+
       function parseSubscriptionBodyToJson(rawText) {
         const cleaned = String(rawText || "").trim().replace(/^\uFEFF/, "");
         if (!cleaned) return "";
@@ -1304,29 +1516,63 @@
           } catch (_) {}
         }
         const lines = content.split(/\r?\n/).map(l => l.trim()).filter(l => /^(vless|vmess|trojan|ss):\/\//i.test(l));
-        if (!lines.length) return "";
-        const servers = lines.map((uri, idx) => {
-          const meta = extractNameAndCountryFromUri(uri, idx);
-          return {
-            id: "sub_" + idx + "_" + meta.name.replace(/[^a-z0-9]/gi, "").slice(0, 12),
-            name: meta.name,
-            protocol: detectSchemeProtocol(uri),
-            country: meta.country,
-            raw_uri: uri
-          };
-        });
-        return JSON.stringify({ servers });
+        if (lines.length) {
+          const servers = lines.map((uri, idx) => {
+            const meta = extractNameAndCountryFromUri(uri, idx);
+            return {
+              id: "sub_" + idx + "_" + meta.name.replace(/[^a-z0-9]/gi, "").slice(0, 12),
+              name: meta.name,
+              protocol: detectSchemeProtocol(uri),
+              country: meta.country,
+              raw_uri: uri
+            };
+          });
+          return JSON.stringify({ servers });
+        }
+        const mecServers = parseMecJsContent(cleaned);
+        if (mecServers.length) return JSON.stringify({ servers: mecServers });
+        return "";
+      }
+
+      async function fetchUrlText(url) {
+        const sep = url.includes("?") ? "&" : "?";
+        const res = await fetch(url + sep + "_t=" + Date.now(), { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return await res.text();
       }
 
       async function fetchDirectFallback() {
-        try {
-          const sep = API_URL.includes("?") ? "&" : "?";
-          const res = await fetch(API_URL + sep + "_t=" + Date.now(), { cache: "no-store" });
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const text = await res.text();
-          const decoded = parseSubscriptionBodyToJson(text);
-          if (decoded) applyDecodedJson(decoded, false);
-        } catch (_) {}
+        const [mainRes, mecRes] = await Promise.allSettled([
+          fetchUrlText(API_URL),
+          fetchUrlText(MEC_API_URL)
+        ]);
+
+        let mergedObj = null;
+        if (mainRes.status === "fulfilled" && mainRes.value) {
+          const decodedMain = parseSubscriptionBodyToJson(mainRes.value);
+          if (decodedMain) {
+            try { mergedObj = JSON.parse(decodedMain); } catch (_) {}
+          }
+        }
+
+        const mecServers = mecRes.status === "fulfilled" && mecRes.value
+          ? parseMecJsContent(mecRes.value)
+          : [];
+
+        if (!mergedObj && mecServers.length === 0) return;
+        if (!mergedObj) mergedObj = { servers: [] };
+
+        const existing = Array.isArray(mergedObj.servers) ? mergedObj.servers : [];
+        if (mecServers.length > 0) {
+          const nonSsh = existing.filter(s => {
+            const p = String(s?.protocol || "").trim().toLowerCase();
+            return p !== "ssh" && p !== "ssh-payload" && p !== "mec ssh";
+          });
+          mergedObj.servers = nonSsh.concat(mecServers);
+        } else {
+          mergedObj.servers = existing;
+        }
+        applyDecodedJson(JSON.stringify(mergedObj), false);
       }
 
       async function syncFromBackend() {
@@ -1733,10 +1979,13 @@
         fav: "နှစ်သက်ရာများသာ",
         smart: "အမြန်ဆုံး Server ရွေးရန်",
         reconnect: "ပြန်ချိတ်ရန်",
+        checkIp: "IP စစ်ဆေးရန်",
         traffic: "တိုက်ရိုက် အမြန်နှုန်း",
         last: "နောက်ဆုံးချိတ်ဆက်ခဲ့သော Server",
         connection: "ချိတ်ဆက်မှု",
         autoConnect: "App ဖွင့်လျှင် အလိုအလျောက်ချိတ်ရန်",
+        autoReconnect: "လိုင်းပြတ်လျှင် အလိုအလျောက်ပြန်ချိတ်ရန်",
+        killSwitch: "Kill Switch (VPN ပိတ်လျှင် လိုင်းပိတ်ရန်)",
         autoPing: "အလိုအလျောက် Ping",
         interval: "Ping စစ်ဆေးချိန်",
         appearance: "အသွင်အပြင်",
@@ -1760,7 +2009,11 @@
         splitDesc: "ရွေးချယ်ထားသော App များသည် VPN မဖြတ်ဘဲ တိုက်ရိုက်အင်တာနက်ဖြင့် အလုပ်လုပ်ပါမည် (KBZPay, WavePay နှင့် ဘဏ် App များအတွက် သင့်တော်သည်)။",
         clearBypass: "အားလုံးဖြုတ်ရန်",
         refreshApps: "App စာရင်းပြန်ယူ",
-        showSystemApps: "System App များပြရန်"
+        showSystemApps: "System App များပြရန်",
+        diagnosticsTitle: "ချိတ်ဆက်မှု စစ်ဆေးရန် (Diagnostics)",
+        diagnosticsDesc: "VPN ခွင့်ပြုချက်၊ အင်တာနက်လိုင်း၊ Server ချိတ်ဆက်မှုနှင့် DNS များကို စစ်ဆေးပါ။",
+        runDiagnostics: "စစ်ဆေးရန်",
+        copyReport: "ကူးယူရန်"
       };
       const STATUS_MY = {
         "Protected": "ကာကွယ်ထားသည်",
@@ -1893,6 +2146,12 @@
 
         const splitCheck = byId("pref-split-tunnel");
         if (splitCheck) splitCheck.checked = !!ns.splitTunnelingEnabled;
+
+        const autoRecCheck = byId("pref-auto-reconnect");
+        if (autoRecCheck) autoRecCheck.checked = !!ns.autoReconnectEnabled;
+
+        const killCheck = byId("pref-kill-switch");
+        if (killCheck) killCheck.checked = !!ns.killSwitchEnabled;
 
         const bypassed = Array.isArray(ns.bypassedPackages) ? ns.bypassedPackages : [];
         const badge = byId("split-count-badge");
@@ -2095,6 +2354,133 @@
         renderSplitAppList();
       };
 
+      function showIpCheckCard(ok, title, sub, rttMs) {
+        const card = byId("ip-check-card");
+        const titleEl = byId("ip-check-title");
+        const subEl = byId("ip-check-sub");
+        const rttEl = byId("ip-check-rtt");
+        if (!card || !titleEl || !subEl || !rttEl) return;
+        card.hidden = false;
+        card.classList.toggle("is-error", !ok);
+        titleEl.textContent = title || "Tunnel IP";
+        subEl.textContent = sub || "";
+        if (typeof rttMs === "number" && rttMs > 0) {
+          rttEl.hidden = false;
+          applyPingBadge(rttEl, rttMs);
+        } else {
+          rttEl.hidden = true;
+        }
+      }
+
+      window.onNativeIpCheckResult = function (res) {
+        const btn = byId("btn-check-ip");
+        if (btn) btn.disabled = false;
+        if (!res || typeof res !== "object") return;
+        if (res.ok) {
+          const loc = [res.countryFlag, res.countryName].filter(Boolean).join(" ").trim();
+          const isp = res.isp ? " • " + res.isp : "";
+          showIpCheckCard(true, res.ip + (loc ? " · " + loc : ""), "Tunnel Exit IP" + isp, Number(res.rttMs || 0));
+        } else {
+          showIpCheckCard(false, prefs.lang === "my" ? "IP စစ်ဆေးမှု မအောင်မြင်ပါ" : "IP Check", String(res.message || "Unable to verify tunnel IP."), null);
+        }
+      };
+
+      window.onNativeDiagnosticsResult = function (report) {
+        const btn = byId("btn-run-diagnostics");
+        if (btn) btn.disabled = false;
+        const listEl = byId("diagnostics-list");
+        const copyBtn = byId("btn-copy-diagnostics");
+        if (!listEl) return;
+        listEl.replaceChildren();
+        const items = report && Array.isArray(report.items) ? report.items : [];
+        state.diagnosticsSummary = String(report && report.summary ? report.summary : "");
+        if (copyBtn) copyBtn.hidden = !state.diagnosticsSummary;
+        for (const item of items) {
+          const row = document.createElement("div");
+          row.className = "diag-row";
+          const meta = document.createElement("div");
+          meta.className = "diag-meta";
+          const title = document.createElement("div");
+          title.className = "diag-title";
+          title.textContent = String(item.title || "");
+          const detail = document.createElement("div");
+          detail.className = "diag-detail";
+          detail.textContent = String(item.detail || "");
+          meta.append(title, detail);
+
+          const right = document.createElement("div");
+          right.className = "diag-right";
+          const badge = document.createElement("span");
+          const st = String(item.status || "PASS").toUpperCase();
+          badge.className = "diag-badge " + st;
+          badge.textContent = st;
+          right.append(badge);
+          if (typeof item.latencyMs === "number" && item.latencyMs > 0) {
+            const ms = document.createElement("span");
+            ms.className = "feature-note";
+            ms.textContent = Math.round(item.latencyMs) + " ms";
+            right.append(ms);
+          }
+          row.append(meta, right);
+          listEl.append(row);
+        }
+      };
+
+      async function checkIpAction() {
+        const btn = byId("btn-check-ip");
+        if (btn) btn.disabled = true;
+        showIpCheckCard(true, prefs.lang === "my" ? "စစ်ဆေးနေသည်..." : "Checking IP...", prefs.lang === "my" ? "Tunnel exit IP ကို ရှာဖွေနေပါသည်..." : "Verifying exit IP and country...", null);
+        if (window.AndroidBridge && typeof window.AndroidBridge.checkTunnelIp === "function") {
+          window.AndroidBridge.checkTunnelIp();
+          return;
+        }
+        try {
+          const start = Date.now();
+          const res = await fetch("https://ipwho.is/", { cache: "no-store" });
+          const data = await res.json();
+          const rtt = Math.max(1, Date.now() - start);
+          if (data && data.ip) {
+            window.onNativeIpCheckResult({
+              ok: true,
+              ip: data.ip,
+              countryName: data.country || "Browser",
+              countryFlag: "",
+              isp: data.connection?.isp || "",
+              rttMs: rtt
+            });
+          } else {
+            window.onNativeIpCheckResult({ ok: false, message: "Unable to lookup public IP." });
+          }
+        } catch (_) {
+          window.onNativeIpCheckResult({ ok: false, message: "IP check requires internet or Android VPN app." });
+        }
+      }
+
+      async function runDiagnosticsAction() {
+        const btn = byId("btn-run-diagnostics");
+        if (btn) btn.disabled = true;
+        if (window.AndroidBridge && typeof window.AndroidBridge.runDiagnostics === "function") {
+          window.AndroidBridge.runDiagnostics();
+          return;
+        }
+        const t0 = Date.now();
+        let apiOk = false;
+        try {
+          const r = await fetch(MEC_API_URL + "?_t=" + t0, { cache: "no-store" });
+          apiOk = r.ok;
+        } catch (_) {}
+        const rtt = Math.max(1, Date.now() - t0);
+        const items = [
+          { title: "Browser Network", detail: navigator.onLine ? "Online" : "Offline", status: navigator.onLine ? "PASS" : "FAIL" },
+          { title: "MEC Server Sync Endpoint", detail: apiOk ? "GitHub raw ssh.js reachable" : "Endpoint unreachable", status: apiOk ? "PASS" : "WARN", latencyMs: rtt },
+          { title: "Native VPN Engine", detail: "Open inside Hyper Khit Android app for tunnel checks", status: "WARN" }
+        ];
+        window.onNativeDiagnosticsResult({
+          summary: items.map(i => "[" + i.status + "] " + i.title + ": " + i.detail).join("\n"),
+          items
+        });
+      }
+
       function configureNetworkControls() {
         const localSaved = loadJson("networkSettings", null);
         if (localSaved && typeof localSaved === "object") {
@@ -2135,6 +2521,32 @@
           state.networkSettings.splitTunnelingEnabled = !!e.target.checked;
           saveSplitTunnelingToNative(state.networkSettings.splitTunnelingEnabled, state.networkSettings.bypassedPackages);
           renderNetworkSettings();
+        });
+
+        byId("pref-auto-reconnect")?.addEventListener("change", e => {
+          state.networkSettings.autoReconnectEnabled = !!e.target.checked;
+          saveJson("networkSettings", state.networkSettings);
+          if (window.AndroidBridge && typeof window.AndroidBridge.setAutoReconnect === "function") {
+            window.AndroidBridge.setAutoReconnect(state.networkSettings.autoReconnectEnabled);
+          }
+        });
+
+        byId("pref-kill-switch")?.addEventListener("change", e => {
+          state.networkSettings.killSwitchEnabled = !!e.target.checked;
+          saveJson("networkSettings", state.networkSettings);
+          if (window.AndroidBridge && typeof window.AndroidBridge.setKillSwitch === "function") {
+            window.AndroidBridge.setKillSwitch(state.networkSettings.killSwitchEnabled);
+          }
+        });
+
+        byId("btn-check-ip")?.addEventListener("click", checkIpAction);
+        byId("btn-run-diagnostics")?.addEventListener("click", runDiagnosticsAction);
+        byId("btn-copy-diagnostics")?.addEventListener("click", async () => {
+          if (!state.diagnosticsSummary) return;
+          try {
+            await navigator.clipboard?.writeText(state.diagnosticsSummary);
+            showSettingsFeedback(prefs.lang === "my" ? "Diagnostics ရလဒ်ကို ကူးယူပြီးပါပြီ။" : "Diagnostics report copied.", false);
+          } catch (_) {}
         });
 
         byId("btn-load-apps")?.addEventListener("click", requestInstalledApps);

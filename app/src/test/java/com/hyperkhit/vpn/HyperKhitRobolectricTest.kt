@@ -70,7 +70,9 @@ class HyperKhitRobolectricTest {
 
     val html = context.assets.open("index.html").bufferedReader().use { it.readText() }
     assertTrue(html.contains("HYPER KHIT"))
+    assertTrue(html.contains("data:image/png;base64,"))
     assertTrue(html.contains("https://api.hlainghtetaung.com/vpn-key/api.php"))
+    assertTrue(html.contains("https://raw.githubusercontent.com/hlainghtetaungdev/mec/refs/heads/main/ssh.js"))
     assertTrue(html.contains("15 * 60 * 1000"))
     assertTrue(html.contains("AndroidBridge"))
     assertTrue(html.contains("onVpnStateChanged"))
@@ -85,11 +87,17 @@ class HyperKhitRobolectricTest {
     assertTrue(html.contains("requestInstalledApps"))
     assertTrue(html.contains("onNativeNetworkSettingsUpdated"))
     assertTrue(html.contains("onNativeInstalledAppsLoaded"))
+    assertTrue(html.contains("pref-auto-reconnect"))
+    assertTrue(html.contains("pref-kill-switch"))
+    assertTrue(html.contains("btn-check-ip"))
+    assertTrue(html.contains("onNativeIpCheckResult"))
+    assertTrue(html.contains("diagnostics-panel"))
+    assertTrue(html.contains("btn-run-diagnostics"))
+    assertTrue(html.contains("onNativeDiagnosticsResult"))
     assertFalse(html.contains("hyperkhitvpn.hlainghtetaung.com/api.php"))
     assertFalse(html.contains("HK-VPN-"))
     assertFalse(html.contains("activatePremium"))
     assertFalse(html.contains("home-membership-strip"))
-    assertFalse(html.contains("raw.githubusercontent.com/hlainghtetaungdev/mec"))
   }
 
   private fun findWebView(group: ViewGroup?): WebView? {

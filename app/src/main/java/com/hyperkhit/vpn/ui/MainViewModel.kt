@@ -79,7 +79,7 @@ data class MainUiState(
   val activeProfileId: String? = null,
   val connectedSinceMillis: Long? = null,
   val subscriptionUrl: String = SubscriptionRepository.API_URL,
-  val mecSubscriptionUrl: String = SubscriptionRepository.API_URL,
+  val mecSubscriptionUrl: String = SubscriptionRepository.MEC_API_URL,
   val isSyncing: Boolean = false,
   val isPinging: Boolean = false,
   val isFindingFastest: Boolean = false,
@@ -92,7 +92,7 @@ data class MainUiState(
 
 private data class SyncAndPingState(
   val subscriptionUrl: String = SubscriptionRepository.API_URL,
-  val mecSubscriptionUrl: String = SubscriptionRepository.API_URL,
+  val mecSubscriptionUrl: String = SubscriptionRepository.MEC_API_URL,
   val isSyncing: Boolean = false,
   val isPinging: Boolean = false,
   val isFindingFastest: Boolean = false,
@@ -384,7 +384,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
       viewModelScope.launch(Dispatchers.IO) {
         _isSyncing.value = true
         val url = storage.subscriptionUrlFlow.first()
-        val apiResult = SubscriptionRepository.fetchMainSubscription(url)
+        val mecUrl = storage.mecSubscriptionUrlFlow.first()
+        val apiResult = SubscriptionRepository.fetchMainSubscription(url, mecUrl)
 
         var combined = storage.getProfilesSnapshot()
         var totalUpdated = 0

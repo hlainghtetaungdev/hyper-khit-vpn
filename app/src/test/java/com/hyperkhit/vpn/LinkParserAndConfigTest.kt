@@ -788,4 +788,99 @@ class LinkParserAndConfigTest {
     assertEquals("tcp://94.140.14.14", dnsServers[0].asString)
     assertEquals("tcp://94.140.15.15", dnsServers[1].asString)
   }
+
+  @Test
+  fun `mec url constant parses 3 ssh objects sequentially and merges with main subscription`() {
+    assertEquals(
+      "https://raw.githubusercontent.com/hlainghtetaungdev/mec/refs/heads/main/ssh.js",
+      SubscriptionRepository.MEC_API_URL,
+    )
+
+    val threeMecPayload =
+      """
+      {
+        "host": "hxi.knlvpn.com",
+        "port": 80,
+        "username": "kkuu",
+        "password": "3333",
+        "protocol": "ssh",
+        "payload": "PUT [host_port] [protocol][crlf]Host: www.mectel.com.mm[crlf][crlf]"
+      },
+      {
+        "host": "hx2.knlvpn.com",
+        "port": 80,
+        "username": "user2",
+        "password": "4444",
+        "protocol": "ssh",
+        "payload": "PUT [host_port] [protocol][crlf]Host: www.mectel.com.mm[crlf][crlf]"
+      },
+      {
+        "host": "hx3.knlvpn.com",
+        "port": 80,
+        "username": "user3",
+        "password": "5555",
+        "protocol": "ssh",
+        "payload": "GET / HTTP/1.1[crlf]Host: www.mectel.com.mm[crlf][crlf]"
+      }
+      """
+        .trimIndent()
+
+    val mecList = SubscriptionRepository.parseMecSubscription(threeMecPayload)
+    assertEquals(3, mecList.size)
+    assertEquals(listOf("Server 1", "Server 2", "Server 3"), mecList.map { it.name })
+    assertTrue(mecList.all { it.safeCategory == ServerCategory.MEC && it.protocol == VpnProtocol.SSH })
+
+    val mainSubs =
+      SubscriptionRepository.parseSubscriptionToBundle(
+        "vless://aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee@sg1.example.com:443?type=ws#SG-01"
+      )
+    val merged =
+      SubscriptionRepository.mergeMainAndMecResults(
+        Result.success(mainSubs),
+        Result.success(mecList),
+      )
+    assertEquals(4, merged.servers.size)
+    assertEquals(1, merged.servers.count { it.safeCategory == ServerCategory.ALL_SIM_WIFI })
+    assertEquals(3, merged.servers.count { it.safeCategory == ServerCategory.MEC })
+
+    val mergedObj = JsonParser.parseString(merged.decodedJson).asJsonObject
+    assertEquals(4, mergedObj.getAsJsonArray("servers").size())
+  }
+
+  @Test
+  fun `android bridge forwards auto reconnect kill switch ip check and diagnostics`() {
+    var autoRec: Boolean? = null
+    var killSw: Boolean? = null
+    var ipChecked = false
+    var diagRan = false
+
+    val settings = AppSettings(autoReconnect = true, killSwitchEnabled = true)
+    val bridge =
+      AndroidBridge(
+        onConnectRequested = {},
+        onConnectError = {},
+        onDisconnectRequested = {},
+        onGetVpnStatus = { "DISCONNECTED" },
+        onOpenExternalUrl = {},
+        onGetNetworkSettingsJson = { AndroidBridge.serializeNetworkSettings(settings) },
+        onSetAutoReconnect = { autoRec = it },
+        onSetKillSwitch = { killSw = it },
+        onCheckTunnelIp = { ipChecked = true },
+        onRunDiagnostics = { diagRan = true },
+      )
+
+    val json = JsonParser.parseString(bridge.getNetworkSettings()).asJsonObject
+    assertTrue(json.get("autoReconnectEnabled").asBoolean)
+    assertTrue(json.get("killSwitchEnabled").asBoolean)
+
+    bridge.setAutoReconnect(true)
+    bridge.setKillSwitch(false)
+    bridge.checkTunnelIp()
+    bridge.runDiagnostics()
+
+    assertEquals(true, autoRec)
+    assertEquals(false, killSw)
+    assertTrue(ipChecked)
+    assertTrue(diagRan)
+  }
 }

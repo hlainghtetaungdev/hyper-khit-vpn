@@ -23,6 +23,10 @@ class AndroidBridge(
   private val onSetSplitTunneling: (enabled: Boolean, bypassedPackages: Set<String>) -> Unit = { _, _ -> },
   private val onSetDnsConfig: (preset: DnsPreset, primary: String, secondary: String) -> Unit = { _, _, _ -> },
   private val onDnsValidationError: (String) -> Unit = {},
+  private val onSetAutoReconnect: (Boolean) -> Unit = {},
+  private val onSetKillSwitch: (Boolean) -> Unit = {},
+  private val onCheckTunnelIp: () -> Unit = {},
+  private val onRunDiagnostics: () -> Unit = {},
 ) {
 
   @JavascriptInterface
@@ -101,6 +105,26 @@ class AndroidBridge(
     return true
   }
 
+  @JavascriptInterface
+  fun setAutoReconnect(enabled: Boolean) {
+    onSetAutoReconnect(enabled)
+  }
+
+  @JavascriptInterface
+  fun setKillSwitch(enabled: Boolean) {
+    onSetKillSwitch(enabled)
+  }
+
+  @JavascriptInterface
+  fun checkTunnelIp() {
+    onCheckTunnelIp()
+  }
+
+  @JavascriptInterface
+  fun runDiagnostics() {
+    onRunDiagnostics()
+  }
+
   companion object {
     private val ALLOWED_SCHEMES = setOf("http", "https", "tg")
     private val PACKAGE_NAME_REGEX = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
@@ -153,6 +177,8 @@ class AndroidBridge(
           addProperty("customPrimaryDns", settings.customPrimaryDns)
           addProperty("customSecondaryDns", settings.customSecondaryDns)
           add("effectiveDnsServers", dnsArr)
+          addProperty("autoReconnectEnabled", settings.autoReconnect)
+          addProperty("killSwitchEnabled", settings.killSwitchEnabled)
         }
         .toString()
     }

@@ -160,11 +160,12 @@ object DiagnosticsRepository {
     }
 
     val ms = SubscriptionRepository.measureTcpPingMs(profile.address, profile.port, timeoutMs = 2500)
+    val label = if (profile.isMec) "SSH ${profile.name}" else "${profile.locationFlag} ${profile.name}"
     return if (ms != null) {
       DiagnosticCheckItem(
         id = "server_tcp",
         title = "Selected Node Handshake",
-        detail = "${profile.locationFlag} ${profile.name} reachable",
+        detail = "$label reachable",
         status = if (ms <= 260L) DiagnosticStatus.PASS else DiagnosticStatus.WARN,
         latencyMs = ms,
       )
@@ -172,7 +173,7 @@ object DiagnosticsRepository {
       DiagnosticCheckItem(
         id = "server_tcp",
         title = "Selected Node Handshake",
-        detail = "${profile.locationFlag} ${profile.name} timed out",
+        detail = "$label timed out",
         status = DiagnosticStatus.FAIL,
       )
     }

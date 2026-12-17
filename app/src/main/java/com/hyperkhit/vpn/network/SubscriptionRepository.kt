@@ -2,6 +2,7 @@ package com.hyperkhit.vpn.network
 
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.hyperkhit.vpn.model.ServerCategory
 import com.hyperkhit.vpn.model.VpnProfile
 import com.hyperkhit.vpn.model.VpnProtocol
@@ -17,24 +18,133 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 object SubscriptionRepository {
 
   const val API_URL = "https://api.hlainghtetaung.com/vpn-key/api.php"
+  const val MEC_API_URL = "https://raw.githubusercontent.com/hlainghtetaungdev/mec/refs/heads/main/ssh.js"
   const val AUTO_UPDATE_INTERVAL_MS = 15L * 60L * 1000L
   const val API_SECRET_KEY = EncryptedApiDecoder.DEFAULT_SECRET_KEY
 
-  suspend fun fetchEncryptedApi(apiUrl: String = API_URL): Result<DecodedApiBundle> =
-    fetchMainSubscription(apiUrl)
+  suspend fun fetchEncryptedApi(
+    apiUrl: String = API_URL,
+    mecUrl: String = MEC_API_URL,
+  ): Result<DecodedApiBundle> = fetchMainSubscription(apiUrl, mecUrl)
 
-  suspend fun fetchMainSubscription(apiUrl: String = API_URL): Result<DecodedApiBundle> =
+  suspend fun fetchMainSubscription(
+    apiUrl: String = API_URL,
+    mecUrl: String = MEC_API_URL,
+  ): Result<DecodedApiBundle> =
     withContext(Dispatchers.IO) {
       runCatching {
-        val rawBody = downloadTextWithRedirects(apiUrl.trim())
-        parseSubscriptionToBundle(rawBody)
+        coroutineScope {
+          val mainDeferred = async {
+            runCatching {
+              val rawBody = downloadTextWithRedirects(apiUrl.trim())
+              parseSubscriptionToBundle(rawBody)
+            }
+          }
+          val mecDeferred = async {
+            val trimmedMec = mecUrl.trim()
+            if (trimmedMec.isEmpty() || trimmedMec == apiUrl.trim()) {
+              Result.success(emptyList())
+            } else {
+              runCatching {
+                val rawMec = downloadTextWithRedirects(trimmedMec)
+                parseMecSubscription(rawMec)
+              }
+            }
+          }
+
+          val mainResult = mainDeferred.await()
+          val mecResult = mecDeferred.await()
+          mergeMainAndMecResults(mainResult, mecResult)
+        }
       }
     }
+
+  internal fun mergeMainAndMecResults(
+    mainResult: Result<DecodedApiBundle>,
+    mecResult: Result<List<VpnProfile>>,
+  ): DecodedApiBundle {
+    val mainBundle = mainResult.getOrNull()
+    val mecServers = mecResult.getOrNull().orEmpty()
+
+    if (mainBundle == null && mecServers.isEmpty()) {
+      throw (mainResult.exceptionOrNull()
+        ?: mecResult.exceptionOrNull()
+        ?: IllegalStateException("No valid servers found in subscription response."))
+    }
+
+    if (mainBundle == null) {
+      return DecodedApiBundle(
+        decodedJson = serializeProfilesToCanonicalJson(mecServers),
+        notification = null,
+        servers = mecServers,
+      )
+    }
+
+    if (mecServers.isEmpty()) {
+      return mainBundle
+    }
+
+    val simWifiServers = mainBundle.servers.filter { it.safeCategory == ServerCategory.ALL_SIM_WIFI }
+    val mergedServers = simWifiServers + mecServers
+    val mergedJson = mergeServersIntoDecodedJson(mainBundle.decodedJson, simWifiServers, mecServers)
+
+    return DecodedApiBundle(
+      decodedJson = mergedJson,
+      notification = mainBundle.notification,
+      servers = mergedServers,
+    )
+  }
+
+  private fun mergeServersIntoDecodedJson(
+    baseDecodedJson: String,
+    simWifiServers: List<VpnProfile>,
+    mecServers: List<VpnProfile>,
+  ): String {
+    val rootObj =
+      runCatching { JsonParser.parseString(baseDecodedJson).asJsonObject }.getOrNull()
+        ?: JsonObject()
+    val existingServers = rootObj.get("servers")?.takeIf { it.isJsonArray }?.asJsonArray
+
+    val combinedArray = JsonArray()
+    if (existingServers != null) {
+      for (entry in existingServers) {
+        if (!entry.isJsonObject) continue
+        val obj = entry.asJsonObject
+        val proto =
+          if (obj.has("protocol") && !obj.get("protocol").isJsonNull) {
+            obj.get("protocol").asString.trim().lowercase()
+          } else {
+            ""
+          }
+        val isSsh =
+          proto == "ssh" ||
+            proto == "ssh-payload" ||
+            proto == "mec ssh" ||
+            (proto.isEmpty() && obj.has("payload") && obj.has("host"))
+        if (!isSsh) {
+          combinedArray.add(obj)
+        }
+      }
+    } else {
+      for (profile in simWifiServers) {
+        combinedArray.add(profileToJsonObject(profile))
+      }
+    }
+
+    for (mecProfile in mecServers) {
+      combinedArray.add(profileToJsonObject(mecProfile))
+    }
+
+    rootObj.add("servers", combinedArray)
+    return rootObj.toString()
+  }
 
   suspend fun fetchProfiles(
     subscriptionUrl: String = API_URL
@@ -54,6 +164,12 @@ object SubscriptionRepository {
     withContext(Dispatchers.IO) {
       runCatching { downloadTextWithRedirects(url.trim()) }
     }
+
+  fun parseMecSubscription(rawBody: String): List<VpnProfile> {
+    return MecServerParser.parseMecContent(rawBody).map { profile ->
+      profile.copy(id = deterministicId("ssh", profile.rawLink))
+    }
+  }
 
   fun parseSubscriptionToBundle(rawBody: String): DecodedApiBundle {
     val cleaned = rawBody.trim().removePrefix("\uFEFF")
@@ -77,10 +193,7 @@ object SubscriptionRepository {
       )
     }
 
-    val mecProfiles =
-      MecServerParser.parseMecContent(cleaned).map { profile ->
-        profile.copy(id = deterministicId("ssh", profile.rawLink))
-      }
+    val mecProfiles = parseMecSubscription(cleaned)
     if (mecProfiles.isNotEmpty()) {
       return DecodedApiBundle(
         decodedJson = serializeProfilesToCanonicalJson(mecProfiles),
@@ -125,33 +238,37 @@ object SubscriptionRepository {
     return profiles
   }
 
+  private fun profileToJsonObject(profile: VpnProfile): JsonObject {
+    val obj = JsonObject()
+    obj.addProperty("id", profile.id)
+    obj.addProperty("name", profile.name)
+    val protoStr =
+      when (profile.protocol) {
+        VpnProtocol.VLESS -> "vless"
+        VpnProtocol.VMESS -> "vmess"
+        VpnProtocol.TROJAN -> "trojan"
+        VpnProtocol.SHADOWSOCKS -> "ss"
+        VpnProtocol.SSH -> "ssh"
+      }
+    obj.addProperty("protocol", protoStr)
+    if (profile.protocol == VpnProtocol.SSH) {
+      obj.addProperty("country", "MEC")
+      obj.addProperty("host", profile.address)
+      obj.addProperty("port", profile.port)
+      obj.addProperty("username", profile.userId)
+      obj.addProperty("password", profile.password)
+      obj.addProperty("payload", profile.payload)
+    } else {
+      obj.addProperty("country", profile.countryName)
+      obj.addProperty("raw_uri", profile.rawLink)
+    }
+    return obj
+  }
+
   fun serializeProfilesToCanonicalJson(profiles: List<VpnProfile>): String {
     val serversArray = JsonArray()
     for (profile in profiles) {
-      val obj = JsonObject()
-      obj.addProperty("id", profile.id)
-      obj.addProperty("name", profile.name)
-      val protoStr =
-        when (profile.protocol) {
-          VpnProtocol.VLESS -> "vless"
-          VpnProtocol.VMESS -> "vmess"
-          VpnProtocol.TROJAN -> "trojan"
-          VpnProtocol.SHADOWSOCKS -> "ss"
-          VpnProtocol.SSH -> "ssh"
-        }
-      obj.addProperty("protocol", protoStr)
-      if (profile.protocol == VpnProtocol.SSH) {
-        obj.addProperty("country", "MEC")
-        obj.addProperty("host", profile.address)
-        obj.addProperty("port", profile.port)
-        obj.addProperty("username", profile.userId)
-        obj.addProperty("password", profile.password)
-        obj.addProperty("payload", profile.payload)
-      } else {
-        obj.addProperty("country", profile.countryName)
-        obj.addProperty("raw_uri", profile.rawLink)
-      }
-      serversArray.add(obj)
+      serversArray.add(profileToJsonObject(profile))
     }
     val root = JsonObject()
     root.add("servers", serversArray)
