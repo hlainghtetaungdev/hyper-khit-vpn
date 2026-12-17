@@ -707,4 +707,85 @@ class LinkParserAndConfigTest {
     assertEquals("hxi.knlvpn.com", bundle.servers[1].address)
     assertEquals("3333", bundle.servers[1].password)
   }
+
+  @Test
+  fun `android bridge validates split tunneling packages and custom or adguard dns configs`() {
+    var splitEnabled = false
+    var splitPackages = emptySet<String>()
+    var savedPreset: com.hyperkhit.vpn.model.DnsPreset? = null
+    var savedPrimary = ""
+    var savedSecondary = ""
+    var dnsError: String? = null
+    var appsRequested = false
+
+    val sampleSettings =
+      AppSettings(
+        splitTunnelingEnabled = true,
+        bypassedPackages = setOf("com.kbzbank.kbzpay", "mm.com.wavemoney.wavepay"),
+        dnsPreset = com.hyperkhit.vpn.model.DnsPreset.ADGUARD,
+      )
+
+    val bridge =
+      AndroidBridge(
+        onConnectRequested = {},
+        onConnectError = {},
+        onDisconnectRequested = {},
+        onGetVpnStatus = { "DISCONNECTED" },
+        onOpenExternalUrl = {},
+        onGetNetworkSettingsJson = { AndroidBridge.serializeNetworkSettings(sampleSettings) },
+        onRequestInstalledApps = { appsRequested = true },
+        onSetSplitTunneling = { enabled, pkgs ->
+          splitEnabled = enabled
+          splitPackages = pkgs
+        },
+        onSetDnsConfig = { preset, primary, secondary ->
+          savedPreset = preset
+          savedPrimary = primary
+          savedSecondary = secondary
+        },
+        onDnsValidationError = { dnsError = it },
+      )
+
+    val settingsObj = JsonParser.parseString(bridge.getNetworkSettings()).asJsonObject
+    assertTrue(settingsObj.get("splitTunnelingEnabled").asBoolean)
+    assertEquals("ADGUARD", settingsObj.get("dnsPreset").asString)
+    assertEquals("94.140.14.14", settingsObj.getAsJsonArray("effectiveDnsServers")[0].asString)
+
+    bridge.requestInstalledApps()
+    assertTrue(appsRequested)
+
+    bridge.setSplitTunnelingConfig(
+      true,
+      """["com.kbzbank.kbzpay","bad package!","mm.com.wavemoney.wavepay",""]""",
+    )
+    assertTrue(splitEnabled)
+    assertEquals(setOf("com.kbzbank.kbzpay", "mm.com.wavemoney.wavepay"), splitPackages)
+
+    assertTrue(bridge.setDnsConfig("ADGUARD", "", ""))
+    assertEquals(com.hyperkhit.vpn.model.DnsPreset.ADGUARD, savedPreset)
+
+    assertFalse(bridge.setDnsConfig("CUSTOM", "999.999.1.1", "8.8.8.8"))
+    assertTrue(!dnsError.isNullOrBlank())
+
+    assertTrue(bridge.setDnsConfig("CUSTOM", "94.140.14.14", "1.1.1.1"))
+    assertEquals(com.hyperkhit.vpn.model.DnsPreset.CUSTOM, savedPreset)
+    assertEquals("94.140.14.14", savedPrimary)
+    assertEquals("1.1.1.1", savedSecondary)
+
+    val sshProfile =
+      MecServerParser.parseMecContent(
+          """{"host":"hxi.knlvpn.com","port":80,"username":"kkuu","password":"3333","protocol":"ssh","payload":"PUT [host_port] [protocol][crlf][crlf]"}"""
+        )
+        .first()
+    val xraySshJson =
+      XrayConfigBuilder.buildConfigJson(
+        profile = sshProfile,
+        dnsServers = sampleSettings.effectiveDnsServers,
+        localSocksPort = 10809,
+      )
+    val xraySshParsed = JsonParser.parseString(xraySshJson).asJsonObject
+    val dnsServers = xraySshParsed.getAsJsonObject("dns").getAsJsonArray("servers")
+    assertEquals("tcp://94.140.14.14", dnsServers[0].asString)
+    assertEquals("tcp://94.140.15.15", dnsServers[1].asString)
+  }
 }

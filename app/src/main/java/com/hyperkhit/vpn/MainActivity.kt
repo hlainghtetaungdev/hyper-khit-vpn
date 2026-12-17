@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -32,7 +33,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.hyperkhit.vpn.bridge.AndroidBridge
 import com.hyperkhit.vpn.bridge.WebBridgeConfigParser
 import com.hyperkhit.vpn.data.ProfileStorage
+import com.hyperkhit.vpn.model.AppSettings
 import com.hyperkhit.vpn.model.ConnectionState
+import com.hyperkhit.vpn.model.DnsPreset
+import com.hyperkhit.vpn.model.InstalledAppInfo
 import com.hyperkhit.vpn.model.ServerCategory
 import com.hyperkhit.vpn.model.VpnProfile
 import com.hyperkhit.vpn.network.SubscriptionRepository
@@ -52,14 +56,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
 
   companion object {
-    const val REMOTE_UI_URL = "https://hyperkhitvpn.hlainghtetaung.com/"
+    const val REMOTE_UI_URL = "https://hlainghtetaungdev.github.io/hyper-khit-vpn/"
     const val LOCAL_FALLBACK_URL = "file:///android_asset/index.html"
-    private const val REMOTE_HOST = "hyperkhitvpn.hlainghtetaung.com"
+    private const val REMOTE_HOST = "hlainghtetaungdev.github.io"
 
     fun buildCacheBustedRemoteUrl(timestampMillis: Long = System.currentTimeMillis()): String {
       return Uri.parse(REMOTE_UI_URL)
@@ -100,8 +105,11 @@ class MainActivity : ComponentActivity() {
   private var connectedTickerJob: Job? = null
   private var pingServersJob: Job? = null
   private val syncMutex = Mutex()
+  private val settingsMutex = Mutex()
   @Volatile private var lastSyncEpochMs: Long = 0L
+  @Volatile private var currentAppSettings: AppSettings = AppSettings()
   private var lastPushedSignature: String? = null
+  private var installedAppsJob: Job? = null
 
   private val vpnPermissionLauncher =
     registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -159,6 +167,7 @@ class MainActivity : ComponentActivity() {
 
     setupBackNavigation()
     observeVpnStateForWebView()
+    observeNetworkSettingsForWebView()
     startPeriodicApiSync()
 
     loadRemoteUiWithCacheBusting()
@@ -198,6 +207,15 @@ class MainActivity : ComponentActivity() {
         onNativeSyncRequested = { handleNativeSyncRequest() },
         onPingServersRequested = { serversJson -> handlePingServersRequest(serversJson) },
         onGetAppVersion = { BuildConfig.VERSION_NAME },
+        onGetNetworkSettingsJson = { AndroidBridge.serializeNetworkSettings(currentAppSettings) },
+        onRequestInstalledApps = { handleInstalledAppsRequest() },
+        onSetSplitTunneling = { enabled, packages ->
+          handleSaveSplitTunneling(enabled, packages)
+        },
+        onSetDnsConfig = { preset, primary, secondary ->
+          handleSaveDnsConfig(preset, primary, secondary)
+        },
+        onDnsValidationError = { msg -> pushNetworkSettingsFeedback(ok = false, message = msg) },
       )
     targetWebView.addJavascriptInterface(bridge, "AndroidBridge")
 
@@ -246,6 +264,7 @@ class MainActivity : ComponentActivity() {
           super.onPageFinished(view, url)
           lastPushedSignature = null
           emitCurrentVpnSnapshot()
+          pushNetworkSettingsToWebView(currentAppSettings)
         }
       }
   }
@@ -397,8 +416,134 @@ class MainActivity : ComponentActivity() {
       }
   }
 
+  private fun observeNetworkSettingsForWebView() {
+    lifecycleScope.launch {
+      repeatOnLifecycle(Lifecycle.State.STARTED) {
+        storage.appSettingsFlow.collect { settings ->
+          currentAppSettings = settings
+          pushNetworkSettingsToWebView(settings)
+        }
+      }
+    }
+  }
+
+  private fun pushNetworkSettingsToWebView(settings: AppSettings) {
+    if (!::webView.isInitialized) return
+    val settingsJson = AndroidBridge.serializeNetworkSettings(settings)
+    val call =
+      "if (typeof window.onNativeNetworkSettingsUpdated === 'function') { window.onNativeNetworkSettingsUpdated($settingsJson); }"
+    webView.post { webView.evaluateJavascript(call, null) }
+  }
+
+  private fun pushNetworkSettingsFeedback(ok: Boolean, message: String) {
+    if (!::webView.isInitialized) return
+    val payload =
+      JSONObject()
+        .apply {
+          put("ok", ok)
+          put("message", message)
+        }
+        .toString()
+    val call =
+      "if (typeof window.onNativeSettingsFeedback === 'function') { window.onNativeSettingsFeedback($payload); }"
+    webView.post { webView.evaluateJavascript(call, null) }
+  }
+
+  private fun handleSaveSplitTunneling(enabled: Boolean, bypassedPackages: Set<String>) {
+    lifecycleScope.launch(Dispatchers.IO) {
+      settingsMutex.withLock {
+        storage.setSplitTunneling(enabled)
+        storage.setBypassedPackages(bypassedPackages)
+        val updated = storage.getAppSettingsSnapshot()
+        currentAppSettings = updated
+        pushNetworkSettingsToWebView(updated)
+      }
+      if (VpnStateHolder.connectionState.value == ConnectionState.CONNECTED) {
+        pushNetworkSettingsFeedback(
+          ok = true,
+          message = "Split Tunneling saved. Reconnect VPN to apply.",
+        )
+      }
+    }
+  }
+
+  private fun handleSaveDnsConfig(preset: DnsPreset, primary: String, secondary: String) {
+    lifecycleScope.launch(Dispatchers.IO) {
+      settingsMutex.withLock {
+        storage.setDnsConfig(preset, primary, secondary)
+        val updated = storage.getAppSettingsSnapshot()
+        currentAppSettings = updated
+        pushNetworkSettingsToWebView(updated)
+      }
+      val msg =
+        if (VpnStateHolder.connectionState.value == ConnectionState.CONNECTED) {
+          "DNS updated (${preset.label}). Reconnect VPN to apply."
+        } else {
+          "DNS updated to ${preset.label}."
+        }
+      pushNetworkSettingsFeedback(ok = true, message = msg)
+    }
+  }
+
+  private fun handleInstalledAppsRequest() {
+    installedAppsJob?.cancel()
+    installedAppsJob =
+      lifecycleScope.launch(Dispatchers.IO) {
+        val pm = packageManager
+        val selfPkg = packageName
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val resolveInfos =
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(
+              launcherIntent,
+              PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_ALL.toLong()),
+            )
+          } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(launcherIntent, 0)
+          }
+
+        val apps =
+          resolveInfos
+            .mapNotNull { info ->
+              val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+              if (pkg == selfPkg) return@mapNotNull null
+              val label = info.loadLabel(pm).toString().trim().ifEmpty { pkg }
+              val appFlags = info.activityInfo?.applicationInfo?.flags ?: 0
+              val isSys = (appFlags and ApplicationInfo.FLAG_SYSTEM) != 0
+              InstalledAppInfo(
+                packageName = pkg,
+                appName = label,
+                isSystemApp = isSys,
+              )
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.appName.lowercase(Locale.ROOT) }
+
+        val arr = JSONArray()
+        for (app in apps) {
+          arr.put(
+            JSONObject().apply {
+              put("packageName", app.packageName)
+              put("appName", app.appName)
+              put("isSystemApp", app.isSystemApp)
+            }
+          )
+        }
+        val appsJson = arr.toString()
+        val call =
+          "if (typeof window.onNativeInstalledAppsLoaded === 'function') { window.onNativeInstalledAppsLoaded($appsJson); }"
+        if (::webView.isInitialized) {
+          webView.post { webView.evaluateJavascript(call, null) }
+        }
+      }
+  }
+
   private fun handleConnectFromBridge(profile: VpnProfile) {
     lifecycleScope.launch(Dispatchers.IO) {
+      settingsMutex.withLock {
+        currentAppSettings = storage.getAppSettingsSnapshot()
+      }
       runCatching {
         storage.replaceCategoryProfiles(profile.safeCategory, listOf(profile))
         storage.selectProfile(profile.id)
@@ -574,6 +719,7 @@ class MainActivity : ComponentActivity() {
   override fun onDestroy() {
     connectedTickerJob?.cancel()
     pingServersJob?.cancel()
+    installedAppsJob?.cancel()
     if (::webView.isInitialized) {
       webView.removeJavascriptInterface("AndroidBridge")
       webView.stopLoading()

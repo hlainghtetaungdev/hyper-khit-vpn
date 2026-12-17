@@ -309,6 +309,14 @@ class ProfileStorage(private val context: Context) {
       }
     }
 
+  suspend fun setBypassedPackages(packages: Set<String>) =
+    withContext(Dispatchers.IO) {
+      context.settingsDataStore.edit { prefs ->
+        prefs[bypassedPackagesKey] =
+          packages.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+      }
+    }
+
   suspend fun setKillSwitch(enabled: Boolean) =
     withContext(Dispatchers.IO) {
       context.settingsDataStore.edit { prefs -> prefs[killSwitchKey] = enabled }

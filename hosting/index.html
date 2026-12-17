@@ -174,6 +174,29 @@
     .settings-line input { accent-color:var(--blue); width:18px; height:18px; flex:none; }
     .settings-line select { max-width:135px; }
 
+    .dns-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
+    .dns-chip { display:flex; flex-direction:column; align-items:flex-start; gap:3px; padding:11px 12px; min-height:54px; border-radius:14px; border:1px solid var(--border); background:var(--surface-soft); color:var(--ink); cursor:pointer; text-align:left; transition:border-color .15s,background .15s; }
+    .dns-chip.active { border-color:var(--blue); background:var(--blue-soft); color:var(--blue); }
+    .dns-chip-top { display:flex; align-items:center; justify-content:space-between; width:100%; gap:6px; font-size:12.5px; font-weight:800; }
+    .dns-chip-sub { font-size:11px; color:var(--ink-muted); font-weight:600; }
+    .dns-chip.active .dns-chip-sub { color:var(--blue-dark); }
+    .dns-badge { font-size:9.5px; font-weight:800; padding:2px 6px; border-radius:999px; background:#dcfce7; color:#15803d; }
+    .dns-custom-box { display:grid; gap:8px; margin-top:10px; padding:12px; border-radius:14px; background:var(--surface-soft); border:1px solid var(--border); }
+    .dns-custom-inputs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .settings-feedback { margin-top:10px; padding:9px 12px; border-radius:12px; font-size:12px; font-weight:650; background:var(--blue-soft); color:var(--blue-dark); }
+    .settings-feedback.error { background:#fee2e2; color:#b91c1c; }
+
+    .split-controls { display:grid; gap:8px; margin-top:10px; }
+    .split-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+    .split-app-list { margin-top:10px; max-height:290px; overflow-y:auto; display:grid; gap:6px; padding-right:2px; }
+    .app-bypass-row { display:flex; align-items:center; gap:10px; padding:9px 11px; min-height:52px; border-radius:14px; border:1px solid var(--border); background:var(--surface-soft); cursor:pointer; }
+    .app-bypass-row.selected { border-color:var(--blue); background:var(--blue-soft); }
+    .app-avatar { width:34px; height:34px; border-radius:10px; flex:none; display:grid; place-items:center; color:#fff; font-size:14px; font-weight:800; }
+    .app-meta { min-width:0; flex:1; }
+    .app-title { font-size:13px; font-weight:750; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .app-pkg { font-size:10.5px; color:var(--ink-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .app-bypass-row input { accent-color:var(--blue); width:19px; height:19px; flex:none; pointer-events:none; }
+
     .inbox-messages { display:grid; gap:12px; }
     .inbox-empty { text-align:center; padding:44px 20px; background:#fff; border:1px solid var(--border); border-radius:24px; }
     .inbox-empty svg { width:54px; height:54px; color:#7878df; padding:11px; background:var(--blue-soft); border-radius:18px; }
@@ -225,6 +248,12 @@
     .theme-dark .hero-status.is-error { color:#fca5a5; }
     .theme-dark .power-wrap.is-connected .power-ring { background:#10b98126; border-color:#34d39980; }
     .theme-dark .power-wrap.is-error .power-ring { background:#ef444426; border-color:#f8717180; }
+    .theme-dark .dns-chip,.theme-dark .dns-custom-box,.theme-dark .app-bypass-row { background:var(--surface-soft); border-color:var(--border); color:var(--ink); }
+    .theme-dark .dns-chip.active,.theme-dark .app-bypass-row.selected { background:var(--blue-soft); border-color:var(--blue); }
+    .theme-dark .dns-chip.active .dns-chip-sub { color:var(--blue-deep); }
+    .theme-dark .dns-badge { background:#14532d; color:#bbf7d0; }
+    .theme-dark .settings-feedback { background:var(--blue-soft); color:var(--blue-deep); }
+    .theme-dark .settings-feedback.error { background:#7f1d1d; color:#fecaca; }
 
     @media(max-width:360px) {
       .app-shell { padding-left:10px; padding-right:10px; }
@@ -243,7 +272,7 @@
   <main class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true"><span>HK</span><img src="logo.png" alt="" onerror="this.hidden=true"></div>
+        <div class="brand-mark" aria-hidden="true"><span>HK</span></div>
         <div><div class="brand-title">HYPER KHIT VPN</div></div>
       </div>
       <div class="topbar-actions">
@@ -316,6 +345,63 @@
         <label class="settings-line" id="pref-autoConnect-row"><span data-i18n="autoConnect">Auto Connect on UI launch</span><input id="pref-autoConnect" type="checkbox"></label>
         <label class="settings-line" id="pref-autoPing-row"><span data-i18n="autoPing">Auto Ping</span><input id="pref-autoPing" type="checkbox"></label>
         <label class="settings-line" id="pref-interval-row"><span data-i18n="interval">Ping interval</span><select id="pref-interval" class="feature-input"><option value="30">30 sec</option><option value="60">1 min</option><option value="180">3 min</option><option value="300">5 min</option></select></label>
+      </section>
+      <section id="dns-panel" class="feature-panel">
+        <div class="feature-row">
+          <h2 style="margin:0" data-i18n="dnsTitle">DNS &amp; Ad-Block DNS</h2>
+          <span id="dns-active-label" class="feature-note">1.1.1.1</span>
+        </div>
+        <p class="feature-note" data-i18n="dnsDesc">Choose a fast DNS resolver or AdGuard DNS to block ads and trackers across apps.</p>
+        <div id="dns-preset-grid" class="dns-grid" role="radiogroup" aria-label="DNS Preset">
+          <button type="button" class="dns-chip active" data-dns="CLOUDFLARE">
+            <span class="dns-chip-top"><span>Cloudflare</span></span>
+            <span class="dns-chip-sub">1.1.1.1 • Fast</span>
+          </button>
+          <button type="button" class="dns-chip" data-dns="ADGUARD">
+            <span class="dns-chip-top"><span>AdGuard</span><span class="dns-badge">Ad-Block</span></span>
+            <span class="dns-chip-sub">94.140.14.14</span>
+          </button>
+          <button type="button" class="dns-chip" data-dns="GOOGLE">
+            <span class="dns-chip-top"><span>Google DNS</span></span>
+            <span class="dns-chip-sub">8.8.8.8 • Stable</span>
+          </button>
+          <button type="button" class="dns-chip" data-dns="QUAD9">
+            <span class="dns-chip-top"><span>Quad9</span></span>
+            <span class="dns-chip-sub">9.9.9.9 • Security</span>
+          </button>
+          <button type="button" class="dns-chip" data-dns="CUSTOM" style="grid-column:1/-1">
+            <span class="dns-chip-top"><span data-i18n="customDns">Custom DNS (IPv4)</span></span>
+            <span class="dns-chip-sub" data-i18n="customDnsSub">Enter your own primary and secondary DNS servers</span>
+          </button>
+        </div>
+        <div id="dns-custom-box" class="dns-custom-box" hidden>
+          <div class="dns-custom-inputs">
+            <input id="dns-primary-input" class="feature-input" type="text" inputmode="decimal" placeholder="Primary (e.g. 1.1.1.1)" aria-label="Primary DNS IPv4">
+            <input id="dns-secondary-input" class="feature-input" type="text" inputmode="decimal" placeholder="Secondary (optional)" aria-label="Secondary DNS IPv4">
+          </div>
+          <button id="btn-save-dns" class="feature-btn primary" type="button" data-i18n="saveDns">Save Custom DNS</button>
+        </div>
+        <div id="dns-feedback" class="settings-feedback" role="status" hidden></div>
+      </section>
+      <section id="split-tunnel-panel" class="feature-panel">
+        <label class="settings-line" style="padding-top:0"><span data-i18n="splitTitle">Split Tunneling (App Bypass)</span><input id="pref-split-tunnel" type="checkbox"></label>
+        <p class="feature-note" data-i18n="splitDesc">Bypassed apps connect directly without VPN (ideal for KBZPay, WavePay, banking &amp; local apps).</p>
+        <div id="split-body" class="split-controls">
+          <div class="split-toolbar">
+            <span id="split-count-badge" class="feature-note">0 apps bypassed</span>
+            <div class="feature-actions">
+              <button id="btn-clear-bypass" class="feature-btn" type="button" data-i18n="clearBypass">Clear</button>
+              <button id="btn-load-apps" class="feature-btn" type="button" data-i18n="refreshApps">Refresh Apps</button>
+            </div>
+          </div>
+          <input id="split-app-search" class="feature-input" type="search" placeholder="Search installed apps..." aria-label="Search installed apps">
+          <label class="feature-note" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+            <input id="split-show-system" type="checkbox"> <span data-i18n="showSystemApps">Show system apps</span>
+          </label>
+          <div id="split-app-list" class="split-app-list" aria-live="polite">
+            <div class="feature-note">Open Settings to load installed apps.</div>
+          </div>
+        </div>
       </section>
       <section class="feature-panel"><h2 data-i18n="appearance">Appearance</h2>
         <label class="settings-line"><span data-i18n="theme">Theme</span><select id="pref-theme" class="feature-input"><option value="default">Admin default</option><option value="light">Light</option><option value="dark">Dark</option><option value="system">System</option></select></label>
@@ -466,7 +552,17 @@
         isSyncing: false,
         durationSeconds: 0,
         downloadBps: 0,
-        uploadBps: 0
+        uploadBps: 0,
+        networkSettings: {
+          splitTunnelingEnabled: false,
+          bypassedPackages: [],
+          dnsPreset: "CLOUDFLARE",
+          customPrimaryDns: "1.1.1.1",
+          customSecondaryDns: "8.8.8.8",
+          effectiveDnsServers: ["1.1.1.1", "1.0.0.1"]
+        },
+        installedApps: [],
+        appsLoading: false
       };
 
       const el = {
@@ -1347,6 +1443,8 @@
         state.currentScreen = screen;
         if (screen === "settings") {
           renderUsage();
+          renderNetworkSettings();
+          if (!state.installedApps.length && !state.appsLoading) requestInstalledApps();
         }
         if (screen === "inbox") renderNotification();
         document.querySelectorAll(".screen").forEach(panel => {
@@ -1652,7 +1750,17 @@
         settings: "ဆက်တင်",
         home: "ပင်မ",
         servers: "ဆာဗာ",
-        inbox: "စာဝင်ပုံး"
+        inbox: "စာဝင်ပုံး",
+        dnsTitle: "DNS နှင့် ကြော်ငြာပိတ် DNS",
+        dnsDesc: "မြန်ဆန်သော DNS သို့မဟုတ် ကြော်ငြာများပိတ်ပေးသည့် AdGuard DNS ကို ရွေးချယ်ပါ။",
+        customDns: "ကိုယ်ပိုင် DNS (IPv4)",
+        customDnsSub: "Primary နှင့် Secondary DNS IP များ ရိုက်ထည့်ပါ",
+        saveDns: "DNS သိမ်းဆည်းရန်",
+        splitTitle: "Split Tunneling (App Bypass စနစ်)",
+        splitDesc: "ရွေးချယ်ထားသော App များသည် VPN မဖြတ်ဘဲ တိုက်ရိုက်အင်တာနက်ဖြင့် အလုပ်လုပ်ပါမည် (KBZPay, WavePay နှင့် ဘဏ် App များအတွက် သင့်တော်သည်)။",
+        clearBypass: "အားလုံးဖြုတ်ရန်",
+        refreshApps: "App စာရင်းပြန်ယူ",
+        showSystemApps: "System App များပြရန်"
       };
       const STATUS_MY = {
         "Protected": "ကာကွယ်ထားသည်",
@@ -1727,6 +1835,318 @@
         window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener?.("change", applyAppearance);
       }
 
+      const DNS_PRESET_IPS = {
+        CLOUDFLARE: ["1.1.1.1", "1.0.0.1"],
+        ADGUARD: ["94.140.14.14", "94.140.15.15"],
+        GOOGLE: ["8.8.8.8", "8.8.4.4"],
+        QUAD9: ["9.9.9.9", "149.112.112.112"]
+      };
+
+      function isValidIpv4(ip) {
+        return /^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/.test(String(ip || "").trim());
+      }
+
+      function showSettingsFeedback(message, isError) {
+        const box = byId("dns-feedback");
+        if (!box) return;
+        if (!message) {
+          box.hidden = true;
+          box.textContent = "";
+          box.classList.remove("error");
+          return;
+        }
+        box.hidden = false;
+        box.textContent = message;
+        box.classList.toggle("error", !!isError);
+      }
+
+      function appColorFromPackage(pkg) {
+        const palette = ["#2563eb", "#059669", "#7c3aed", "#db2777", "#d97706", "#0891b2", "#4f46e5"];
+        let hash = 0;
+        for (let i = 0; i < pkg.length; i++) hash = (hash * 31 + pkg.charCodeAt(i)) | 0;
+        return palette[Math.abs(hash) % palette.length];
+      }
+
+      function renderNetworkSettings() {
+        const ns = state.networkSettings || {};
+        const preset = String(ns.dnsPreset || "CLOUDFLARE").toUpperCase();
+        const effective = Array.isArray(ns.effectiveDnsServers) && ns.effectiveDnsServers.length
+          ? ns.effectiveDnsServers
+          : (DNS_PRESET_IPS[preset] || [ns.customPrimaryDns || "1.1.1.1"]);
+
+        const activeLabel = byId("dns-active-label");
+        if (activeLabel) activeLabel.textContent = effective.join(", ");
+
+        document.querySelectorAll("#dns-preset-grid .dns-chip").forEach(btn => {
+          const active = btn.getAttribute("data-dns") === preset;
+          btn.classList.toggle("active", active);
+          btn.setAttribute("aria-checked", active ? "true" : "false");
+        });
+
+        const customBox = byId("dns-custom-box");
+        if (customBox) customBox.hidden = preset !== "CUSTOM";
+
+        const primInput = byId("dns-primary-input");
+        const secInput = byId("dns-secondary-input");
+        if (primInput && document.activeElement !== primInput) primInput.value = ns.customPrimaryDns || "1.1.1.1";
+        if (secInput && document.activeElement !== secInput) secInput.value = ns.customSecondaryDns || "8.8.8.8";
+
+        const splitCheck = byId("pref-split-tunnel");
+        if (splitCheck) splitCheck.checked = !!ns.splitTunnelingEnabled;
+
+        const bypassed = Array.isArray(ns.bypassedPackages) ? ns.bypassedPackages : [];
+        const badge = byId("split-count-badge");
+        if (badge) {
+          badge.textContent = prefs.lang === "my"
+            ? bypassed.length + " ခု VPN မဖြတ်ဘဲသုံးမည်"
+            : bypassed.length + (bypassed.length === 1 ? " app bypassed" : " apps bypassed");
+        }
+        const searchEl = byId("split-app-search");
+        if (searchEl) {
+          searchEl.placeholder = prefs.lang === "my" ? "App များ ရှာဖွေရန်..." : "Search installed apps...";
+        }
+        renderSplitAppList();
+      }
+
+      function renderSplitAppList() {
+        const listEl = byId("split-app-list");
+        if (!listEl) return;
+        if (state.appsLoading && !state.installedApps.length) {
+          listEl.replaceChildren();
+          const note = document.createElement("div");
+          note.className = "feature-note";
+          note.textContent = prefs.lang === "my" ? "App စာရင်း ဖတ်နေပါသည်..." : "Loading installed apps...";
+          listEl.append(note);
+          return;
+        }
+        if (!state.installedApps.length) {
+          listEl.replaceChildren();
+          const note = document.createElement("div");
+          note.className = "feature-note";
+          note.textContent = window.AndroidBridge?.requestInstalledApps
+            ? (prefs.lang === "my" ? "App စာရင်းယူရန် 'App စာရင်းပြန်ယူ' ကိုနှိပ်ပါ။" : "Tap Refresh Apps to load installed apps.")
+            : (prefs.lang === "my" ? "Android ဖုန်းအတွင်းသာ အသုံးပြုနိုင်ပါသည်။" : "Installed app list is available inside the Android app.");
+          listEl.append(note);
+          return;
+        }
+
+        const q = (byId("split-app-search")?.value || "").trim().toLowerCase();
+        const showSys = !!byId("split-show-system")?.checked;
+        const bypassedSet = new Set(state.networkSettings.bypassedPackages || []);
+
+        const filtered = state.installedApps
+          .filter(app => {
+            if (!showSys && app.isSystemApp && !bypassedSet.has(app.packageName)) return false;
+            if (!q) return true;
+            return String(app.appName || "").toLowerCase().includes(q) || String(app.packageName || "").toLowerCase().includes(q);
+          })
+          .sort((a, b) => {
+            const ab = bypassedSet.has(a.packageName) ? 0 : 1;
+            const bb = bypassedSet.has(b.packageName) ? 0 : 1;
+            if (ab !== bb) return ab - bb;
+            return String(a.appName || "").localeCompare(String(b.appName || ""));
+          });
+
+        listEl.replaceChildren();
+        if (!filtered.length) {
+          const empty = document.createElement("div");
+          empty.className = "feature-note";
+          empty.textContent = prefs.lang === "my" ? "ရှာဖွေမှုနှင့်ကိုက်ညီသော App မရှိပါ။" : "No matching apps found.";
+          listEl.append(empty);
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        for (const app of filtered) {
+          const checked = bypassedSet.has(app.packageName);
+          const row = document.createElement("div");
+          row.className = "app-bypass-row" + (checked ? " selected" : "");
+          row.setAttribute("role", "checkbox");
+          row.setAttribute("aria-checked", checked ? "true" : "false");
+          row.tabIndex = 0;
+
+          const avatar = document.createElement("div");
+          avatar.className = "app-avatar";
+          avatar.style.background = appColorFromPackage(app.packageName);
+          avatar.textContent = String(app.appName || app.packageName || "?").trim().charAt(0).toUpperCase() || "?";
+
+          const meta = document.createElement("div");
+          meta.className = "app-meta";
+          const title = document.createElement("div");
+          title.className = "app-title";
+          title.textContent = app.appName || app.packageName;
+          const pkg = document.createElement("div");
+          pkg.className = "app-pkg";
+          pkg.textContent = app.packageName;
+          meta.append(title, pkg);
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = checked;
+          cb.tabIndex = -1;
+          cb.setAttribute("aria-hidden", "true");
+
+          const toggleApp = () => {
+            const nextSet = new Set(state.networkSettings.bypassedPackages || []);
+            if (nextSet.has(app.packageName)) nextSet.delete(app.packageName);
+            else nextSet.add(app.packageName);
+            const nextList = Array.from(nextSet);
+            state.networkSettings.bypassedPackages = nextList;
+            if (!state.networkSettings.splitTunnelingEnabled && nextSet.size > 0) {
+              state.networkSettings.splitTunnelingEnabled = true;
+            }
+            saveSplitTunnelingToNative(state.networkSettings.splitTunnelingEnabled, nextList);
+            renderNetworkSettings();
+          };
+          row.addEventListener("click", toggleApp);
+          row.addEventListener("keydown", e => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              toggleApp();
+            }
+          });
+
+          row.append(avatar, meta, cb);
+          frag.append(row);
+        }
+        listEl.append(frag);
+      }
+
+      function saveSplitTunnelingToNative(enabledFlag, packagesList) {
+        saveJson("networkSettings", state.networkSettings);
+        if (window.AndroidBridge && typeof window.AndroidBridge.setSplitTunnelingConfig === "function") {
+          window.AndroidBridge.setSplitTunnelingConfig(!!enabledFlag, JSON.stringify(packagesList || []));
+        }
+      }
+
+      function saveDnsToNative(presetName, primaryDns, secondaryDns) {
+        if (presetName === "CUSTOM") {
+          if (!isValidIpv4(primaryDns)) {
+            showSettingsFeedback(
+              prefs.lang === "my"
+                ? "မှန်ကန်သော Primary IPv4 DNS ထည့်ပါ (ဥပမာ 1.1.1.1)။"
+                : "Enter a valid Primary IPv4 DNS address (e.g., 1.1.1.1).",
+              true
+            );
+            return;
+          }
+          if (secondaryDns && !isValidIpv4(secondaryDns)) {
+            showSettingsFeedback(
+              prefs.lang === "my"
+                ? "မှန်ကန်သော Secondary IPv4 DNS ထည့်ပါ (သို့မဟုတ် ဗလာထားပါ)။"
+                : "Enter a valid Secondary IPv4 DNS address or leave blank.",
+              true
+            );
+            return;
+          }
+        }
+
+        const effective = presetName === "CUSTOM"
+          ? [primaryDns, secondaryDns].filter(Boolean)
+          : (DNS_PRESET_IPS[presetName] || ["1.1.1.1", "1.0.0.1"]);
+
+        state.networkSettings = {
+          ...state.networkSettings,
+          dnsPreset: presetName,
+          customPrimaryDns: presetName === "CUSTOM" ? primaryDns : state.networkSettings.customPrimaryDns,
+          customSecondaryDns: presetName === "CUSTOM" ? secondaryDns : state.networkSettings.customSecondaryDns,
+          effectiveDnsServers: effective
+        };
+        saveJson("networkSettings", state.networkSettings);
+        renderNetworkSettings();
+
+        if (window.AndroidBridge && typeof window.AndroidBridge.setDnsConfig === "function") {
+          window.AndroidBridge.setDnsConfig(presetName, primaryDns || "", secondaryDns || "");
+        } else {
+          showSettingsFeedback("DNS updated: " + effective.join(", "), false);
+        }
+      }
+
+      function requestInstalledApps() {
+        if (!window.AndroidBridge || typeof window.AndroidBridge.requestInstalledApps !== "function") {
+          renderSplitAppList();
+          return;
+        }
+        state.appsLoading = true;
+        renderSplitAppList();
+        window.AndroidBridge.requestInstalledApps();
+      }
+
+      window.onNativeNetworkSettingsUpdated = function (settingsObj) {
+        if (!settingsObj || typeof settingsObj !== "object") return;
+        state.networkSettings = {
+          ...state.networkSettings,
+          ...settingsObj,
+          bypassedPackages: Array.isArray(settingsObj.bypassedPackages) ? settingsObj.bypassedPackages : [],
+          effectiveDnsServers: Array.isArray(settingsObj.effectiveDnsServers) ? settingsObj.effectiveDnsServers : ["1.1.1.1", "1.0.0.1"]
+        };
+        saveJson("networkSettings", state.networkSettings);
+        renderNetworkSettings();
+      };
+
+      window.onNativeSettingsFeedback = function (payload) {
+        if (!payload || !payload.message) return;
+        showSettingsFeedback(String(payload.message), !payload.ok);
+      };
+
+      window.onNativeInstalledAppsLoaded = function (apps) {
+        state.appsLoading = false;
+        state.installedApps = Array.isArray(apps) ? apps : [];
+        renderSplitAppList();
+      };
+
+      function configureNetworkControls() {
+        const localSaved = loadJson("networkSettings", null);
+        if (localSaved && typeof localSaved === "object") {
+          state.networkSettings = { ...state.networkSettings, ...localSaved };
+        }
+        if (window.AndroidBridge && typeof window.AndroidBridge.getNetworkSettings === "function") {
+          try {
+            const nativeRaw = window.AndroidBridge.getNetworkSettings();
+            if (nativeRaw) {
+              const parsed = JSON.parse(nativeRaw);
+              if (parsed && typeof parsed === "object" && parsed.dnsPreset) {
+                state.networkSettings = { ...state.networkSettings, ...parsed };
+              }
+            }
+          } catch (_) {}
+        }
+
+        document.querySelectorAll("#dns-preset-grid .dns-chip").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const preset = btn.getAttribute("data-dns") || "CLOUDFLARE";
+            if (preset === "CUSTOM") {
+              state.networkSettings.dnsPreset = "CUSTOM";
+              renderNetworkSettings();
+              showSettingsFeedback("", false);
+            } else {
+              saveDnsToNative(preset, state.networkSettings.customPrimaryDns, state.networkSettings.customSecondaryDns);
+            }
+          });
+        });
+
+        byId("btn-save-dns")?.addEventListener("click", () => {
+          const primary = (byId("dns-primary-input")?.value || "").trim();
+          const secondary = (byId("dns-secondary-input")?.value || "").trim();
+          saveDnsToNative("CUSTOM", primary, secondary);
+        });
+
+        byId("pref-split-tunnel")?.addEventListener("change", e => {
+          state.networkSettings.splitTunnelingEnabled = !!e.target.checked;
+          saveSplitTunnelingToNative(state.networkSettings.splitTunnelingEnabled, state.networkSettings.bypassedPackages);
+          renderNetworkSettings();
+        });
+
+        byId("btn-load-apps")?.addEventListener("click", requestInstalledApps);
+        byId("btn-clear-bypass")?.addEventListener("click", () => {
+          state.networkSettings.bypassedPackages = [];
+          saveSplitTunnelingToNative(state.networkSettings.splitTunnelingEnabled, []);
+          renderNetworkSettings();
+        });
+        byId("split-app-search")?.addEventListener("input", renderSplitAppList);
+        byId("split-show-system")?.addEventListener("change", renderSplitAppList);
+      }
+
       // Boot sequence
       try {
         localStorage.removeItem("hyperkhit_decoded_api_cache_v1");
@@ -1739,6 +2159,8 @@
       }
 
       configureSettings();
+      configureNetworkControls();
+      renderNetworkSettings();
       applyRemote(remote);
       renderAll();
       syncFromBackend();

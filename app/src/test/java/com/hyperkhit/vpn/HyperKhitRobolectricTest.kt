@@ -30,12 +30,12 @@ class HyperKhitRobolectricTest {
 
   @Test
   fun `MainActivity configures full screen WebView with JS DOM storage AndroidBridge and remote URL`() {
-    assertEquals("https://hyperkhitvpn.hlainghtetaung.com/", MainActivity.REMOTE_UI_URL)
+    assertEquals("https://hlainghtetaungdev.github.io/hyper-khit-vpn/", MainActivity.REMOTE_UI_URL)
     assertEquals("file:///android_asset/index.html", MainActivity.LOCAL_FALLBACK_URL)
     assertEquals("https://api.hlainghtetaung.com/vpn-key/api.php", SubscriptionRepository.API_URL)
     assertEquals(15L * 60L * 1000L, SubscriptionRepository.AUTO_UPDATE_INTERVAL_MS)
     val bustedUrl = MainActivity.buildCacheBustedRemoteUrl(1700000000000L)
-    assertEquals("https://hyperkhitvpn.hlainghtetaung.com/?v=1700000000000", bustedUrl)
+    assertEquals("https://hlainghtetaungdev.github.io/hyper-khit-vpn/?v=1700000000000", bustedUrl)
 
     assertEquals("DISCONNECTED", MainActivity.mapBridgeStatus(ConnectionState.DISCONNECTED))
     assertEquals("CONNECTING", MainActivity.mapBridgeStatus(ConnectionState.CONNECTING))
@@ -77,6 +77,14 @@ class HyperKhitRobolectricTest {
     assertTrue(html.contains("onNativeApiSync"))
     assertTrue(html.contains("pingServers"))
     assertTrue(html.contains("onServerPingUpdated"))
+    assertTrue(html.contains("dns-panel"))
+    assertTrue(html.contains("94.140.14.14"))
+    assertTrue(html.contains("split-tunnel-panel"))
+    assertTrue(html.contains("setSplitTunnelingConfig"))
+    assertTrue(html.contains("setDnsConfig"))
+    assertTrue(html.contains("requestInstalledApps"))
+    assertTrue(html.contains("onNativeNetworkSettingsUpdated"))
+    assertTrue(html.contains("onNativeInstalledAppsLoaded"))
     assertFalse(html.contains("hyperkhitvpn.hlainghtetaung.com/api.php"))
     assertFalse(html.contains("HK-VPN-"))
     assertFalse(html.contains("activatePremium"))
